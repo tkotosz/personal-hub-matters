@@ -1,26 +1,29 @@
 # matters
 
-A [personal-hub](https://github.com/tkotosz/personal-hub) service built with the
-[Turnout](https://turnout.readthedocs.io/) framework. It meets the platform's service contract
-(personal-hub `docs/architecture.md`, section 7) and is the template new Turnout services are
-made from: copy it, run `bin/rename <name>`, replace the example.
+The owner's matters (Hungarian *ügy*), a [personal-hub](https://github.com/tkotosz/personal-hub)
+service built with the [Turnout](https://turnout.readthedocs.io/) framework: life admin as living
+folders. A matter has a title, a time (at a time, by a deadline, or none), a timeline of notes,
+links and files, and links to other matters (blocks, before, part of, related). It is closed with
+an outcome line, not ticked; recurring matters (birthdays, the dentist) never close, and each
+occurrence keeps its own items. Deadlines remind more often as they near, events ahead of time,
+through personal-hub's notifier; every matter is a search document for personal-hub's search.
 
-- **Admin GraphQL** at `/graphql/admin`: a Federation v2 subgraph (`schema/admin.graphql`,
-  tkotosz/graphql-federation), each field resolved by running a use case.
-- **Events** as CloudEvents on the `events` exchange: recorded in an outbox table in the change's
-  transaction, sent by the worker; the events it listens to taken from its own queue and handled
-  once each (tkotosz/cloudevents-outbox, `Pdo\` and `Amqp\`).
-- `GET /health`, `GET /metrics` (Prometheus text, `matters_…`), `GET /mcp-tools/admin.graphql`
-  (its tools for Claude).
-- **Logs** as JSON lines on the error output with `service`, `correlationId`, `traceId`; the
-  correlation id from the gateway's `x-correlation-id` (a PSR-15 middleware); **traces** through
-  OpenTelemetry's PSR-15 and PDO instrumentation, continued by the event consumer.
-- **Migrations** (`migrations/*.sql`, `Turnout\Database\Migrations`) in the `-migrate`
-  container, which also declares the service's queue.
+- **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): the matter's page, the agenda,
+  the radar (deadlines), the shelf (no time), recent, found, closed and deleted lists; creating,
+  changing, adding items, closing, linking, snoozing, deleting.
+- **Events** (CloudEvents through the outbox): `matters.matter.*`,
+  `matters.notification.requested` (contract/notifications.md), `matters.searchDocument.*` and
+  `matters.searchReindex.completed` (contract/search.md); it consumes `search.reindex.requested`.
+- **The worker** sends the outbox and handles events, sends the reminders due every minute, and
+  purges matters deleted more than 30 days ago once a day.
+- **Files** are not handled here: the admin app uploads them to the files service at
+  `matters/<matter id>/<name>` and records the item (`addMatterFile`).
+- **Tools for Claude** in `mcp-tools/admin.graphql`; `GET /health`, `GET /metrics`
+  (`matters_outbox_pending`, `matters_open`).
+- **Times** are the owner's local ones (`MATTERS_TIME_ZONE`, `Europe/Budapest` by default).
 
-The example: a note written through GraphQL (`createMattersNote`) is kept and announced
-(`matters.note.created`); the service's own consumer takes that event from its queue and marks
-the note acknowledged (`acknowledgedAt`), once.
+The plan with its decisions: `personal-platform-project/plans/matters-plan.md` (not in this
+repository).
 
 ## Running it
 
@@ -35,35 +38,18 @@ make down
 
 In personal-hub, `make contract-verify` checks it with the other services.
 
-## A new service from it
+## Made from the starter
 
-```sh
-cp -r personal-hub-turnout-matters personal-hub-<name> && cd personal-hub-<name>
-rm -rf .git .env.docker vendor var && git init -b main
-bin/rename <name>                 # every matters / Matters in the files
-composer update --lock            # the package's new name in composer.lock
-make up && make test && make lint
-```
-
-Then replace the example with the service's own: `src/Domain`, `src/Application`,
-`migrations/001-notes.sql`, `schema/admin.graphql`, `mcp-tools/admin.graphql`,
-`src/Presentation/Events/Subscriptions.php` and `HandleEvent`, the labels
-`personal-hub.events.*` in `compose.yaml`, `features/` and `tests/`.
-
-## Dependencies not released yet
-
-Until they are on Packagist, two dependencies come from branches through Composer VCS
-repositories (`composer.json`, `repositories`):
-
-- `tkotosz/turnout` `dev-hub-services as 0.3.0`: middleware around the application,
-  `Turnout\Database\Migrations`, SIGTERM stopping a worker; becomes `^0.3` once released.
-- `tkotosz/cloudevents-outbox` `dev-turnout`: the PDO outbox, relay and deduplication, the AMQP
-  publisher and consumer.
+Made from `personal-hub-turnout-starter` (`bin/rename matters`), the example replaced. One
+dependency comes from a branch through a Composer VCS repository until it is released:
+`tkotosz/cloudevents-outbox` `dev-turnout` (the PDO outbox, relay and deduplication, the AMQP
+publisher and consumer).
 
 ## Layout and tests
 
 As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseCase>/`,
 `src/Infrastructure/` (PostgreSQL, in memory), and the ways in: `src/Presentation/Http/`,
 `src/Presentation/Cli/` (`db:migrate`, `worker:run`) and `src/Presentation/Events/`. The five
-kinds of tests, one example of each: `features/` (Behat), `tests/Unit/`, `tests/Ports/`,
-`tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`.
+kinds of tests: `features/` (Behat: the business rules, one feature per part), `tests/Unit/`
+(days, recurrence, reminders), `tests/Ports/` (the events' way in), `tests/Contract/` (the store,
+in memory and PostgreSQL), `tests/EndToEnd/` (the contract's endpoints and GraphQL).
