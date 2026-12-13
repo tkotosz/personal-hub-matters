@@ -71,7 +71,10 @@ final readonly class HandleEvent
             ? array_values(array_filter($data['services'], is_string(...)))
             : null;
 
-        return new ReindexAsked(is_string($data['reindexId'] ?? null) ? $data['reindexId'] : $event->getId(), $services);
+        return new ReindexAsked(
+            is_string($data['reindexId'] ?? null) ? $data['reindexId'] : $event->getId(),
+            $services,
+        );
     }
 
     /** @throws RuntimeException when the use case's store is down */

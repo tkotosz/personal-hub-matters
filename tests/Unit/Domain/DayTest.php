@@ -42,6 +42,9 @@ final class DayTest extends TestCase
         $zone = new DateTimeZone('Europe/Budapest');
 
         self::assertSame('2026-12-15', Day::ofMoment(new DateTimeImmutable('2026-12-14T23:30:00Z'), $zone)->iso);
-        self::assertSame('2026-12-14T08:00:00+00:00', Day::of(2026, 12, 14)->at('09:00', $zone)->setTimezone(new DateTimeZone('UTC'))->format('c'));
+        self::assertSame(
+            '2026-12-14T08:00:00+00:00',
+            Day::of(2026, 12, 14)->at('09:00', $zone)->setTimezone(new DateTimeZone('UTC'))->format('c'),
+        );
     }
 }

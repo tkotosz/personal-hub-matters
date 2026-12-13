@@ -27,7 +27,10 @@ final class LinksContext implements Context
     #[Given(':from blocks :to')]
     public function blocks(string $from, string $to): void
     {
-        $this->last->value = $this->pipelines->run(LinkMatters::class, new LinkRequest($this->id($from), 'BLOCKS', $this->id($to)));
+        $this->last->value = $this->pipelines->run(
+            LinkMatters::class,
+            new LinkRequest($this->id($from), 'BLOCKS', $this->id($to)),
+        );
     }
 
     #[Then(':title waits for :blocker')]
@@ -43,7 +46,10 @@ final class LinksContext implements Context
     public function isLinkedAs(string $title, string $kind, string $other): void
     {
         Assert::same(
-            array_map(static fn (LinkView $l): string => "$l->kind {$l->other->title->asString()}", $this->view($title)->links),
+            array_map(
+                static fn (LinkView $l): string => "$l->kind {$l->other->title->asString()}",
+                $this->view($title)->links,
+            ),
             ["$kind $other"],
         );
     }

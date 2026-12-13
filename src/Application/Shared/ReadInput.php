@@ -99,7 +99,11 @@ final readonly class ReadInput
         foreach ($input->weekdays as $name) {
             $weekday = Weekday::tryFrom($name);
             if ($weekday === null) {
-                return new InvalidInput('INVALID_TIME', [...$path, 'weekdays'], 'Weekdays are MO, TU, WE, TH, FR, SA, SU.');
+                return new InvalidInput(
+                    'INVALID_TIME',
+                    [...$path, 'weekdays'],
+                    'Weekdays are MO, TU, WE, TH, FR, SA, SU.',
+                );
             }
             $weekdays[] = $weekday;
         }

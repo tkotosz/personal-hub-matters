@@ -15,7 +15,12 @@ use App\Domain\Matter;
 final readonly class OccurrenceView
 {
     /** @param list<Item> $items */
-    public function __construct(public Matter $matter, public Day $day, public ?int $years, public array $items, public int $matterItemCount)
-    {
+    public function __construct(
+        public Matter $matter,
+        public Day $day,
+        public ?int $years,
+        public array $items,
+        public int $matterItemCount,
+    ) {
     }
 }

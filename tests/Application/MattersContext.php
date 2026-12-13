@@ -89,7 +89,10 @@ final class MattersContext implements Context
     public function startWeekly(string $title, string $when, string $days): void
     {
         [$date, $time] = self::when($when);
-        $this->start($title, new TimeInput('AT', $date, $time, recurrence: new RecurrenceInput('WEEKLY', 1, explode(',', $days))));
+        $this->start(
+            $title,
+            new TimeInput('AT', $date, $time, recurrence: new RecurrenceInput('WEEKLY', 1, explode(',', $days))),
+        );
     }
 
     #[Given('the owner started :title at :when every month')]
@@ -109,7 +112,10 @@ final class MattersContext implements Context
     #[Given('the owner started the birthday :title on :date born in :year')]
     public function startABirthday(string $title, string $date, int $year): void
     {
-        $this->start($title, new TimeInput('AT', $date, recurrence: new RecurrenceInput('YEARLY'), firstYear: $year, countStyle: 'AGE'));
+        $this->start(
+            $title,
+            new TimeInput('AT', $date, recurrence: new RecurrenceInput('YEARLY'), firstYear: $year, countStyle: 'AGE'),
+        );
     }
 
     #[Given('the owner started :title at :when for :minutes minutes')]
@@ -245,8 +251,12 @@ final class MattersContext implements Context
     #[Then('the agenda from :from to :to shows :title on :days')]
     public function agendaShows(string $from, string $to, string $title, string $days): void
     {
-        $entries = array_filter($this->agenda($from, $to), static fn (OccurrenceView $o): bool => $o->matter->title->asString() === $title);
-        Assert::same(array_values(array_map(static fn (OccurrenceView $o): string => $o->day->iso, $entries)), explode(', ', $days));
+        $entries = array_filter(
+            $this->agenda($from, $to),
+            static fn (OccurrenceView $o): bool => $o->matter->title->asString() === $title,
+        );
+        $onDays = array_values(array_map(static fn (OccurrenceView $o): string => $o->day->iso, $entries));
+        Assert::same($onDays, explode(', ', $days));
     }
 
     #[Then('the agenda from :from to :to shows :title turning :years on :day')]

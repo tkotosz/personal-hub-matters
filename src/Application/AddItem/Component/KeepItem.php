@@ -72,7 +72,11 @@ final readonly class KeepItem
         $timing = $matter->timing;
         $day = ReadInput::day($given, 'occurrence');
         if (!$timing->isRecurring()) {
-            return $day === null ? null : new InvalidInput('INVALID_DATE', ['input', 'occurrence'], 'Only a recurring matter has occurrences.');
+            return $day === null ? null : new InvalidInput(
+                'INVALID_DATE',
+                ['input', 'occurrence'],
+                'Only a recurring matter has occurrences.',
+            );
         }
         if ($day instanceof InvalidInput) {
             return $day;

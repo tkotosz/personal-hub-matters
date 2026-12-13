@@ -41,10 +41,18 @@ final readonly class Recurrence
     ): self|InvalidInput {
         $path = ['input', 'time', 'recurrence'];
         if ($interval < 1 || $interval > self::MAX_INTERVAL) {
-            return new InvalidInput('INVALID_TIME', [...$path, 'interval'], 'Every 1 to 1000 days, weeks, months or years.');
+            return new InvalidInput(
+                'INVALID_TIME',
+                [...$path, 'interval'],
+                'Every 1 to 1000 days, weeks, months or years.',
+            );
         }
         if ($weekdays !== [] && $frequency !== Frequency::Weekly) {
-            return new InvalidInput('INVALID_TIME', [...$path, 'weekdays'], 'Weekdays are only for a weekly recurrence.');
+            return new InvalidInput(
+                'INVALID_TIME',
+                [...$path, 'weekdays'],
+                'Weekdays are only for a weekly recurrence.',
+            );
         }
         if ($until !== null && $count !== null) {
             return new InvalidInput('INVALID_TIME', $path, 'Either until a day or a count of times, not both.');

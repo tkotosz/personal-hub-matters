@@ -114,7 +114,10 @@ final readonly class Matter
     public function close(?string $outcome, DateTimeImmutable $at): self|NotAllowed
     {
         if ($this->timing->isRecurring()) {
-            return new NotAllowed('CANNOT_CLOSE_RECURRING', 'A recurring matter never closes: give it an end (until) instead.');
+            return new NotAllowed(
+                'CANNOT_CLOSE_RECURRING',
+                'A recurring matter never closes: give it an end (until) instead.',
+            );
         }
         if ($this->status === MatterStatus::Closed) {
             return new NotAllowed('ALREADY_CLOSED', 'The matter is closed already.');

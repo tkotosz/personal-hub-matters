@@ -69,47 +69,48 @@ final class AdminSubgraph
         return $this->subgraph ??= new Subgraph(
             sdl: file_get_contents(dirname(__DIR__, 4) . '/schema/admin.graphql'),
             resolvers: [
-                'Query.matter' => fn (mixed $root, array $args): ?array => $this->matter(Arguments::string($args, 'id') ?? ''),
-                'Query.agenda' => fn (mixed $root, array $args): array => $this->agenda($args),
+                'Query.matter' => fn (mixed $r, array $a): ?array => $this->matter(Arguments::string($a, 'id') ?? ''),
+                'Query.agenda' => fn (mixed $r, array $a): array => $this->agenda($a),
                 'Query.radar' => fn (): array => $this->radar(),
-                'Query.shelf' => fn (mixed $root, array $args): array => $this->page(MatterList::Shelf, $args),
-                'Query.recentMatters' => fn (mixed $root, array $args): array => $this->page(MatterList::Recent, $args, 10)['nodes'],
-                'Query.findMatters' => fn (mixed $root, array $args): array => $this->page(MatterList::Found, $args),
-                'Query.closedMatters' => fn (mixed $root, array $args): array => $this->page(MatterList::Closed, $args),
-                'Query.deletedMatters' => fn (mixed $root, array $args): array => $this->page(MatterList::Deleted, $args),
-                'Mutation.createMatter' => fn (mixed $root, array $args): array => $this->createMatter($args),
-                'Mutation.updateMatter' => fn (mixed $root, array $args): array => $this->updateMatter($args),
-                'Mutation.addMatterNote' => fn (mixed $root, array $args): array => $this->addItem('NOTE', $args),
-                'Mutation.addMatterLink' => fn (mixed $root, array $args): array => $this->addItem('LINK', $args),
-                'Mutation.addMatterFile' => fn (mixed $root, array $args): array => $this->addItem('FILE', $args),
-                'Mutation.removeMatterItem' => fn (mixed $root, array $args): array => $this->removeItem($args),
-                'Mutation.closeMatter' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                'Query.shelf' => fn (mixed $r, array $a): array => $this->page(MatterList::Shelf, $a),
+                'Query.recentMatters' => fn (mixed $r, array $a): array
+                    => $this->page(MatterList::Recent, $a, 10)['nodes'],
+                'Query.findMatters' => fn (mixed $r, array $a): array => $this->page(MatterList::Found, $a),
+                'Query.closedMatters' => fn (mixed $r, array $a): array => $this->page(MatterList::Closed, $a),
+                'Query.deletedMatters' => fn (mixed $r, array $a): array => $this->page(MatterList::Deleted, $a),
+                'Mutation.createMatter' => fn (mixed $r, array $a): array => $this->createMatter($a),
+                'Mutation.updateMatter' => fn (mixed $r, array $a): array => $this->updateMatter($a),
+                'Mutation.addMatterNote' => fn (mixed $r, array $a): array => $this->addItem('NOTE', $a),
+                'Mutation.addMatterLink' => fn (mixed $r, array $a): array => $this->addItem('LINK', $a),
+                'Mutation.addMatterFile' => fn (mixed $r, array $a): array => $this->addItem('FILE', $a),
+                'Mutation.removeMatterItem' => fn (mixed $r, array $a): array => $this->removeItem($a),
+                'Mutation.closeMatter' => fn (mixed $r, array $a): array => $this->payload($this->pipelines->run(
                     CloseMatter::class,
-                    new Closing(Arguments::string($args, 'id') ?? '', Arguments::string($args, 'outcome')),
+                    new Closing(Arguments::string($a, 'id') ?? '', Arguments::string($a, 'outcome')),
                 )),
-                'Mutation.reopenMatter' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                'Mutation.reopenMatter' => fn (mixed $r, array $a): array => $this->payload($this->pipelines->run(
                     ReopenMatter::class,
-                    new Reopening(Arguments::string($args, 'id') ?? ''),
+                    new Reopening(Arguments::string($a, 'id') ?? ''),
                 )),
-                'Mutation.linkMatters' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                'Mutation.linkMatters' => fn (mixed $r, array $a): array => $this->payload($this->pipelines->run(
                     LinkMatters::class,
-                    self::linkRequest($args),
+                    self::linkRequest($a),
                 )),
-                'Mutation.unlinkMatters' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                'Mutation.unlinkMatters' => fn (mixed $r, array $a): array => $this->payload($this->pipelines->run(
                     UnlinkMatters::class,
-                    self::linkRequest($args),
+                    self::linkRequest($a),
                 )),
-                'Mutation.snoozeMatter' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                'Mutation.snoozeMatter' => fn (mixed $r, array $a): array => $this->payload($this->pipelines->run(
                     SnoozeMatter::class,
-                    new Snooze(Arguments::string($args, 'id') ?? '', Arguments::string($args, 'until')),
+                    new Snooze(Arguments::string($a, 'id') ?? '', Arguments::string($a, 'until')),
                 )),
-                'Mutation.deleteMatter' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                'Mutation.deleteMatter' => fn (mixed $r, array $a): array => $this->payload($this->pipelines->run(
                     DeleteMatter::class,
-                    new Deletion(Arguments::string($args, 'id') ?? ''),
+                    new Deletion(Arguments::string($a, 'id') ?? ''),
                 )),
-                'Mutation.restoreMatter' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                'Mutation.restoreMatter' => fn (mixed $r, array $a): array => $this->payload($this->pipelines->run(
                     RestoreMatter::class,
-                    new Restoration(Arguments::string($args, 'id') ?? ''),
+                    new Restoration(Arguments::string($a, 'id') ?? ''),
                 )),
             ],
             references: [
@@ -128,7 +129,11 @@ final class AdminSubgraph
         return match (true) {
             $view instanceof MatterView => $this->shapes->view($view),
             $view instanceof NotFound => null,
-            $view instanceof BrokenPipe => throw new RuntimeException('The matter could not be read', 0, $view->exception),
+            $view instanceof BrokenPipe => throw new RuntimeException(
+                'The matter could not be read',
+                0,
+                $view->exception,
+            ),
         };
     }
 
@@ -146,7 +151,11 @@ final class AdminSubgraph
 
         return match (true) {
             $agenda instanceof InvalidInput => throw new UserError($agenda->message),
-            $agenda instanceof BrokenPipe => throw new RuntimeException('The agenda could not be read', 0, $agenda->exception),
+            $agenda instanceof BrokenPipe => throw new RuntimeException(
+                'The agenda could not be read',
+                0,
+                $agenda->exception,
+            ),
             default => array_map(fn (OccurrenceView $o): array => $this->shapes->occurrence($o), $agenda->entries),
         };
     }
@@ -169,7 +178,10 @@ final class AdminSubgraph
     private function page(MatterList $list, array $args, int $default = 20): array
     {
         [$first, $offset] = Arguments::paging($args, $default);
-        $page = $this->pipelines->run(ListMatters::class, new ListQuery($list, $first, $offset, Arguments::string($args, 'query')));
+        $page = $this->pipelines->run(
+            ListMatters::class,
+            new ListQuery($list, $first, $offset, Arguments::string($args, 'query')),
+        );
         if ($page instanceof BrokenPipe) {
             throw new RuntimeException('The matters could not be read', 0, $page->exception);
         }
@@ -237,7 +249,11 @@ final class AdminSubgraph
                 'matter' => $this->shapes->matter($added->matter),
                 'userErrors' => [],
             ],
-            $added instanceof BrokenPipe => throw new RuntimeException('The item could not be saved', 0, $added->exception),
+            $added instanceof BrokenPipe => throw new RuntimeException(
+                'The item could not be saved',
+                0,
+                $added->exception,
+            ),
             default => ['item' => null, 'matter' => null, 'userErrors' => Shapes::userErrors($added)],
         };
     }
@@ -256,7 +272,11 @@ final class AdminSubgraph
                 'matter' => $this->shapes->matter($removed->matter),
                 'userErrors' => [],
             ],
-            $removed instanceof BrokenPipe => throw new RuntimeException('The item could not be removed', 0, $removed->exception),
+            $removed instanceof BrokenPipe => throw new RuntimeException(
+                'The item could not be removed',
+                0,
+                $removed->exception,
+            ),
             default => ['removedItemId' => null, 'matter' => null, 'userErrors' => Shapes::userErrors($removed)],
         };
     }

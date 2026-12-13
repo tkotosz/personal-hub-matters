@@ -12,7 +12,10 @@ use App\Domain\Matters;
 use App\Domain\NotAllowed;
 use App\Domain\NotFound;
 
-/** A closed matter opened again (closed by mistake): its outcome line goes. Kept and announced (`reopened`). The store can be down: that throws. */
+/**
+ * A closed matter opened again (closed by mistake): its outcome line goes. Kept and announced
+ * (`reopened`). The store can be down: that throws.
+ */
 final readonly class ReopenIt
 {
     public function __construct(private LoadMatter $load, private Matters $matters, private OwnerClock $clock)

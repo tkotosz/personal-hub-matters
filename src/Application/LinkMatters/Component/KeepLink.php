@@ -14,7 +14,10 @@ use App\Domain\Matters;
 use App\Domain\NotAllowed;
 use App\Domain\NotFound;
 
-/** The link checked (no link to itself, no circle) and kept; the same link twice is one. The store can be down: that throws. */
+/**
+ * The link checked (no link to itself, no circle) and kept; the same link twice is one. The store can
+ * be down: that throws.
+ */
 final readonly class KeepLink
 {
     public function __construct(private LoadMatter $load, private Matters $matters)

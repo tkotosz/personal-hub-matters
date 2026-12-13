@@ -32,8 +32,13 @@ final readonly class Item
     }
 
     /** A note: its text, 1 to 10 000 characters, not only spaces. */
-    public static function note(string $id, string $matterId, ?Day $occurrence, DateTimeImmutable $at, string $text): self|InvalidInput
-    {
+    public static function note(
+        string $id,
+        string $matterId,
+        ?Day $occurrence,
+        DateTimeImmutable $at,
+        string $text,
+    ): self|InvalidInput {
         $text = trim($text);
 
         return $text === '' || mb_strlen($text) > self::MAX_NOTE
@@ -53,22 +58,44 @@ final readonly class Item
         $url = trim($url);
         $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
         $host = parse_url($url, PHP_URL_HOST);
-        if (!in_array($scheme, ['http', 'https'], true) || !is_string($host) || $host === '' || mb_strlen($url) > self::MAX_URL) {
-            return new InvalidInput('INVALID_ITEM', ['input', 'url'], 'A link is an http or https address, at most 2000 characters.');
+        $isWeb = in_array($scheme, ['http', 'https'], true) && is_string($host) && $host !== '';
+        if (!$isWeb || mb_strlen($url) > self::MAX_URL) {
+            return new InvalidInput(
+                'INVALID_ITEM',
+                ['input', 'url'],
+                'A link is an http or https address, at most 2000 characters.',
+            );
         }
         $title = trim($title ?? '');
         if (mb_strlen($title) > self::MAX_LINK_TITLE) {
             return new InvalidInput('INVALID_ITEM', ['input', 'title'], "A link's title is at most 300 characters.");
         }
 
-        return new self($id, $matterId, ItemKind::Link, $occurrence, $at, url: $url, title: $title === '' ? null : $title);
+        return new self(
+            $id,
+            $matterId,
+            ItemKind::Link,
+            $occurrence,
+            $at,
+            url: $url,
+            title: $title === '' ? null : $title,
+        );
     }
 
     /** A file the files service keeps in the matter's folder (`matters/<matter id>/…`). */
-    public static function file(string $id, string $matterId, ?Day $occurrence, DateTimeImmutable $at, FileRef $file): self|InvalidInput
-    {
+    public static function file(
+        string $id,
+        string $matterId,
+        ?Day $occurrence,
+        DateTimeImmutable $at,
+        FileRef $file,
+    ): self|InvalidInput {
         if ($file->fileId === '' || !str_starts_with($file->path, "matters/$matterId/") || trim($file->name) === '') {
-            return new InvalidInput('INVALID_ITEM', ['input', 'path'], "A matter's file is kept in its folder: matters/<matter id>/<name>.");
+            return new InvalidInput(
+                'INVALID_ITEM',
+                ['input', 'path'],
+                "A matter's file is kept in its folder: matters/<matter id>/<name>.",
+            );
         }
 
         return new self($id, $matterId, ItemKind::File, $occurrence, $at, file: $file);

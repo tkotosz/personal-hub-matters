@@ -169,7 +169,10 @@ final class InMemoryMatters implements Matters
             if ($matter->deletedAt !== null && $matter->deletedAt < $deletedBefore) {
                 unset($this->matters[$id], $this->sent[$id], $this->searchDocuments[$id]);
                 $this->items = array_filter($this->items, static fn (Item $i): bool => $i->matterId !== $id);
-                $this->links = array_values(array_filter($this->links, static fn (Link $l): bool => $l->from !== $id && $l->to !== $id));
+                $this->links = array_values(array_filter(
+                    $this->links,
+                    static fn (Link $l): bool => $l->from !== $id && $l->to !== $id,
+                ));
                 $this->announce('matters.matter.purged', $id);
                 ++$count;
             }
@@ -186,7 +189,11 @@ final class InMemoryMatters implements Matters
 
             return;
         }
-        $this->searchDocuments[$matter->id] = SearchDocument::of($matter, $this->items($matter->id), $this->zone)->data();
+        $this->searchDocuments[$matter->id] = SearchDocument::of(
+            $matter,
+            $this->items($matter->id),
+            $this->zone,
+        )->data();
         $this->announce('matters.searchDocument.updated', $matter->id);
     }
 

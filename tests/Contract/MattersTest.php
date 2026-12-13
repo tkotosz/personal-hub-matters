@@ -92,9 +92,28 @@ final class MattersTest extends TestCase
         $matters = $adapter();
         $matter = self::matter(self::A, 'Plan a bikepacking trip', Timing::none());
         $matters->save($matter, 'created');
-        $note = Item::note('01a27107-0000-7000-8000-000000000101', self::A, null, self::at('2026-12-13T10:00:01Z'), 'Max 70 km a day');
-        $link = Item::link('01a27107-0000-7000-8000-000000000102', self::A, null, self::at('2026-12-13T10:00:02Z'), 'https://ride-notes.example/matra', 'Mátra');
-        $file = Item::file('01a27107-0000-7000-8000-000000000103', self::A, null, self::at('2026-12-13T10:00:03Z'), new FileRef('f1', 'matters/' . self::A . '/route.gpx', 'route.gpx', 'application/gpx+xml', 1234));
+        $note = Item::note(
+            '01a27107-0000-7000-8000-000000000101',
+            self::A,
+            null,
+            self::at('2026-12-13T10:00:01Z'),
+            'Max 70 km a day',
+        );
+        $link = Item::link(
+            '01a27107-0000-7000-8000-000000000102',
+            self::A,
+            null,
+            self::at('2026-12-13T10:00:02Z'),
+            'https://ride-notes.example/matra',
+            'Mátra',
+        );
+        $file = Item::file(
+            '01a27107-0000-7000-8000-000000000103',
+            self::A,
+            null,
+            self::at('2026-12-13T10:00:03Z'),
+            new FileRef('f1', 'matters/' . self::A . '/route.gpx', 'route.gpx', 'application/gpx+xml', 1234),
+        );
         self::assertInstanceOf(Item::class, $note);
         self::assertInstanceOf(Item::class, $link);
         self::assertInstanceOf(Item::class, $file);
@@ -125,7 +144,12 @@ final class MattersTest extends TestCase
         self::assertTrue($matters->removeLink($link));
         self::assertFalse($matters->removeLink($link));
 
-        $reminder = new DueReminder(self::B, self::day('2026-12-21'), 'P7D@09:00', new Notification('k', 'Book', 'Due', '/matters/' . self::B, Urgency::Normal));
+        $reminder = new DueReminder(
+            self::B,
+            self::day('2026-12-21'),
+            'P7D@09:00',
+            new Notification('k', 'Book', 'Due', '/matters/' . self::B, Urgency::Normal),
+        );
         self::assertTrue($matters->remind($reminder));
         self::assertFalse($matters->remind($reminder));
         self::assertSame(['2026-12-21|P7D@09:00'], $matters->sentReminders(self::B));

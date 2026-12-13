@@ -40,10 +40,26 @@ final class ApplicationTest extends TestCase
         $kernel = TestContainer::kernel();
         $bank = self::create($kernel, 'Book the bank appointment', '{ kind: DEADLINE, date: "2026-12-21" }');
         $certificate = self::create($kernel, 'Get the income certificate', '{ kind: DEADLINE, date: "2026-12-14" }');
-        self::query($kernel, 'mutation($from: ID!, $to: ID!) { linkMatters(input: { fromId: $from, kind: BLOCKS, toId: $to }) { userErrors { code } } }', ['from' => $certificate, 'to' => $bank]);
-        self::query($kernel, 'mutation($id: ID!) { addMatterLink(input: { matterId: $id, url: "https://bank.example/appointments", title: "Appointments" }) { userErrors { code } } }', ['id' => $bank]);
+        self::query(
+            $kernel,
+            'mutation($from: ID!, $to: ID!) { linkMatters(input: { fromId: $from, kind: BLOCKS, toId: $to }) '
+            . '{ userErrors { code } } }',
+            ['from' => $certificate, 'to' => $bank],
+        );
+        self::query(
+            $kernel,
+            'mutation($id: ID!) { addMatterLink(input: { matterId: $id, '
+            . 'url: "https://bank.example/appointments", title: "Appointments" }) { userErrors { code } } }',
+            ['id' => $bank],
+        );
 
-        $answer = self::query($kernel, 'query($id: ID!) { matter(id: $id) { title status time { kind date } nextReminderAt itemCount items { kind url title } links { kind matter { title status } } waitsFor { title } remindersAreDefault } }', ['id' => $bank]);
+        $answer = self::query(
+            $kernel,
+            'query($id: ID!) { matter(id: $id) { title status time { kind date } nextReminderAt itemCount '
+            . 'items { kind url title } links { kind matter { title status } } waitsFor { title } '
+            . 'remindersAreDefault } }',
+            ['id' => $bank],
+        );
 
         self::assertSame(['data' => ['matter' => [
             'title' => 'Book the bank appointment',
@@ -52,7 +68,10 @@ final class ApplicationTest extends TestCase
             'nextReminderAt' => '2026-12-18T08:00:00.000Z',
             'itemCount' => 1,
             'items' => [['kind' => 'LINK', 'url' => 'https://bank.example/appointments', 'title' => 'Appointments']],
-            'links' => [['kind' => 'BLOCKED_BY', 'matter' => ['title' => 'Get the income certificate', 'status' => 'OPEN']]],
+            'links' => [[
+                'kind' => 'BLOCKED_BY',
+                'matter' => ['title' => 'Get the income certificate', 'status' => 'OPEN'],
+            ]],
             'waitsFor' => [['title' => 'Get the income certificate']],
             'remindersAreDefault' => true,
         ]]], Responses::json($answer));
@@ -61,24 +80,43 @@ final class ApplicationTest extends TestCase
     public function testTheAgendaWithABirthdaysYears(): void
     {
         $kernel = TestContainer::kernel();
-        self::create($kernel, "Anna's birthday", '{ kind: AT, date: "2026-12-17", recurrence: { frequency: YEARLY }, firstYear: 1991, countStyle: AGE }');
+        self::create(
+            $kernel,
+            "Anna's birthday",
+            '{ kind: AT, date: "2026-12-17", recurrence: { frequency: YEARLY }, firstYear: 1991, countStyle: AGE }',
+        );
 
-        $answer = self::query($kernel, '{ agenda(from: "2026-12-14", to: "2026-12-20") { date years matter { title time { recurrence { text } countStyle } } } }');
+        $answer = self::query(
+            $kernel,
+            '{ agenda(from: "2026-12-14", to: "2026-12-20") '
+            . '{ date years matter { title time { recurrence { text } countStyle } } } }',
+        );
 
         self::assertSame(['data' => ['agenda' => [[
             'date' => '2026-12-17',
             'years' => 35,
-            'matter' => ['title' => "Anna's birthday", 'time' => ['recurrence' => ['text' => 'every year'], 'countStyle' => 'AGE']],
+            'matter' => [
+                'title' => "Anna's birthday",
+                'time' => ['recurrence' => ['text' => 'every year'], 'countStyle' => 'AGE'],
+            ],
         ]]]], Responses::json($answer));
     }
 
     public function testARefusedInputIsAUserError(): void
     {
-        $answer = self::query(TestContainer::kernel(), 'mutation { createMatter(input: { title: "Renew the ID card", time: { kind: DEADLINE } }) { matter { id } userErrors { path code message } } }');
+        $answer = self::query(
+            TestContainer::kernel(),
+            'mutation { createMatter(input: { title: "Renew the ID card", time: { kind: DEADLINE } }) '
+            . '{ matter { id } userErrors { path code message } } }',
+        );
 
         self::assertSame(['data' => ['createMatter' => [
             'matter' => null,
-            'userErrors' => [['path' => ['input', 'time', 'date'], 'code' => 'INVALID_TIME', 'message' => 'A day is needed (YYYY-MM-DD).']],
+            'userErrors' => [[
+                'path' => ['input', 'time', 'date'],
+                'code' => 'INVALID_TIME',
+                'message' => 'A day is needed (YYYY-MM-DD).',
+            ]],
         ]]], Responses::json($answer));
     }
 
@@ -97,12 +135,15 @@ final class ApplicationTest extends TestCase
     {
         $json = Responses::json(self::query(
             $kernel,
-            'mutation($title: String!) { createMatter(input: { title: $title, time: ' . $time . ' }) { matter { id } userErrors { message } } }',
+            'mutation($title: String!) { createMatter(input: { title: $title, time: ' . $time . ' }) '
+            . '{ matter { id } userErrors { message } } }',
             ['title' => $title],
         ));
-        self::assertIsArray($json);
-        $id = $json['data']['createMatter']['matter']['id'] ?? null;
-        self::assertIsString($id, (string) json_encode($json));
+        $id = is_array($json) && is_array($json['data'] ?? null) && is_array($json['data']['createMatter'] ?? null)
+            && is_array($json['data']['createMatter']['matter'] ?? null)
+            ? ($json['data']['createMatter']['matter']['id'] ?? null)
+            : null;
+        self::assertIsString($id, var_export($json, true));
 
         return $id;
     }

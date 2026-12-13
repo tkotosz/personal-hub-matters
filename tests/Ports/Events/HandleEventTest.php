@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Ports\Events;
 
 use App\Application\AnswerReindex\AnswerReindex;
-use App\Application\AnswerReindex\Data\Reindexed;
 use App\Application\AnswerReindex\Data\ReindexAsked;
+use App\Application\AnswerReindex\Data\Reindexed;
 use App\Presentation\Events\HandleEvent;
 use App\Tests\TestContainer;
 use CloudEvents\V1\CloudEvent;
@@ -38,7 +38,12 @@ final class HandleEventTest extends TestCase
             },
         );
         $handle = self::handler($answer);
-        $event = new CloudEvent('e1', 'search', 'search.reindex.requested', ['reindexId' => 'r1', 'services' => ['matters', 'files']]);
+        $event = new CloudEvent(
+            'e1',
+            'search',
+            'search.reindex.requested',
+            ['reindexId' => 'r1', 'services' => ['matters', 'files']],
+        );
 
         $handle($event);
         $handle($event);
@@ -57,7 +62,12 @@ final class HandleEventTest extends TestCase
             },
         );
 
-        self::handler($answer)(new CloudEvent('e2', 'search', 'search.reindex.requested', ['reindexId' => 'r2', 'services' => null]));
+        self::handler($answer)(new CloudEvent(
+            'e2',
+            'search',
+            'search.reindex.requested',
+            ['reindexId' => 'r2', 'services' => null],
+        ));
 
         self::assertEquals([new ReindexAsked('r2', null)], $received);
     }

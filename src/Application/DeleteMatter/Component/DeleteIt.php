@@ -12,7 +12,10 @@ use App\Domain\Matters;
 use App\Domain\NotAllowed;
 use App\Domain\NotFound;
 
-/** A matter deleted: gone from every list, restorable for 30 days, then purged. Kept and announced (`deleted`). The store can be down: that throws. */
+/**
+ * A matter deleted: gone from every list, restorable for 30 days, then purged. Kept and announced
+ * (`deleted`). The store can be down: that throws.
+ */
 final readonly class DeleteIt
 {
     public function __construct(private LoadMatter $load, private Matters $matters, private OwnerClock $clock)

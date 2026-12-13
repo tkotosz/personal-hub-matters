@@ -68,7 +68,11 @@ final readonly class MatterViews
                 $entries[] = $this->occurrence($matter, $day, $items[$matter->id] ?? []);
             }
         }
-        usort($entries, static fn (OccurrenceView $a, OccurrenceView $b): int => [$a->day->iso, $a->matter->timing->time ?? ''] <=> [$b->day->iso, $b->matter->timing->time ?? '']);
+        usort(
+            $entries,
+            static fn (OccurrenceView $a, OccurrenceView $b): int
+                => [$a->day->iso, $a->matter->timing->time ?? ''] <=> [$b->day->iso, $b->matter->timing->time ?? ''],
+        );
 
         return $entries;
     }
@@ -85,7 +89,11 @@ final readonly class MatterViews
             $this->matters->all(),
             static fn (Matter $m): bool => $m->status === MatterStatus::Open && $m->timing->kind === TimeKind::Deadline,
         ));
-        usort($matters, static fn (Matter $a, Matter $b): int => [$a->timing->day?->iso, $a->timing->time ?? '23:59'] <=> [$b->timing->day?->iso, $b->timing->time ?? '23:59']);
+        usort(
+            $matters,
+            static fn (Matter $a, Matter $b): int => [$a->timing->day?->iso, $a->timing->time ?? '23:59']
+                <=> [$b->timing->day?->iso, $b->timing->time ?? '23:59'],
+        );
 
         return $this->build($matters);
     }
@@ -103,22 +111,36 @@ final readonly class MatterViews
         $zone = $this->clock->zone;
         $matters = $list === MatterList::Deleted ? $this->matters->deleted() : $this->matters->all();
         $matters = match ($list) {
-            MatterList::Shelf => array_filter($matters, static fn (Matter $m): bool => $m->status === MatterStatus::Open && $m->timing->kind === TimeKind::None),
-            MatterList::Recent => array_filter($matters, static fn (Matter $m): bool => $m->status === MatterStatus::Open && !$m->isPast($now, $zone)),
+            MatterList::Shelf => array_filter(
+                $matters,
+                static fn (Matter $m): bool => $m->status === MatterStatus::Open && $m->timing->kind === TimeKind::None,
+            ),
+            MatterList::Recent => array_filter(
+                $matters,
+                static fn (Matter $m): bool => $m->status === MatterStatus::Open && !$m->isPast($now, $zone),
+            ),
             MatterList::Found => $this->found($matters, $words ?? ''),
-            MatterList::Closed => array_filter($matters, static fn (Matter $m): bool => $m->status === MatterStatus::Closed || $m->isPast($now, $zone)),
+            MatterList::Closed => array_filter(
+                $matters,
+                static fn (Matter $m): bool => $m->status === MatterStatus::Closed || $m->isPast($now, $zone),
+            ),
             MatterList::Deleted => $matters,
         };
         $matters = array_values($matters);
         $order = match ($list) {
-            MatterList::Closed => static fn (Matter $m): string => ($m->closedAt ?? $m->timing->endsOn($m->timing->day ?? Day::ofMoment($m->touchedAt, $zone), $zone))->format('U.u'),
+            MatterList::Closed => static fn (Matter $m): string => ($m->closedAt
+                ?? $m->timing->endsOn($m->timing->day ?? Day::ofMoment($m->touchedAt, $zone), $zone))->format('U.u'),
             MatterList::Deleted => static fn (Matter $m): string => ($m->deletedAt ?? $m->touchedAt)->format('U.u'),
             default => static fn (Matter $m): string => $m->touchedAt->format('U.u'),
         };
         usort($matters, static fn (Matter $a, Matter $b): int => (float) $order($b) <=> (float) $order($a));
         $slice = array_slice($matters, $offset, $first);
 
-        return new MatterPage($slice === [] ? [] : $this->build($slice), count($matters) > $offset + $first, count($matters));
+        return new MatterPage(
+            $slice === [] ? [] : $this->build($slice),
+            count($matters) > $offset + $first,
+            count($matters),
+        );
     }
 
     /**
@@ -139,7 +161,10 @@ final readonly class MatterViews
             $timing = $matter->timing;
             $occurrences = [];
             if ($timing->isRecurring()) {
-                $days = [...array_reverse($timing->before($today, self::AROUND)), ...array_slice($timing->daysBetween($today, $today->plusDays(800)), 0, self::AROUND)];
+                $days = [
+                    ...array_reverse($timing->before($today, self::AROUND)),
+                    ...array_slice($timing->daysBetween($today, $today->plusDays(800)), 0, self::AROUND),
+                ];
                 foreach ($days as $day) {
                     $occurrences[] = $this->occurrence($matter, $day, $own);
                 }
@@ -166,7 +191,10 @@ final readonly class MatterViews
             $matter,
             $day,
             $matter->timing->yearsOn($day),
-            array_values(array_reverse(array_filter($items, static fn (Item $i): bool => $i->occurrence !== null && $i->occurrence->equals($day)))),
+            array_values(array_reverse(array_filter(
+                $items,
+                static fn (Item $i): bool => $i->occurrence !== null && $i->occurrence->equals($day),
+            ))),
             count($items),
         );
     }
@@ -240,7 +268,10 @@ final readonly class MatterViews
      */
     private function found(array $matters, string $words): array
     {
-        $wanted = array_values(array_filter(explode(' ', self::fold($words)), static fn (string $w): bool => $w !== ''));
+        $wanted = array_values(array_filter(
+            explode(' ', self::fold($words)),
+            static fn (string $w): bool => $w !== '',
+        ));
         if ($wanted === []) {
             return [];
         }

@@ -57,7 +57,9 @@ final readonly class PostgresMatters implements Matters
     {
         return array_map(
             MatterRows::matter(...),
-            $this->select('SELECT ' . MatterRows::MATTER_COLUMNS . ' FROM matters WHERE deleted_at IS NULL ORDER BY id'),
+            $this->select(
+                'SELECT ' . MatterRows::MATTER_COLUMNS . ' FROM matters WHERE deleted_at IS NULL ORDER BY id',
+            ),
         );
     }
 
@@ -65,7 +67,10 @@ final readonly class PostgresMatters implements Matters
     {
         return array_map(
             MatterRows::matter(...),
-            $this->select('SELECT ' . MatterRows::MATTER_COLUMNS . ' FROM matters WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC'),
+            $this->select(
+                'SELECT ' . MatterRows::MATTER_COLUMNS
+                . ' FROM matters WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC',
+            ),
         );
     }
 
@@ -80,13 +85,17 @@ final readonly class PostgresMatters implements Matters
         foreach ($matterIds as $id) {
             $byMatter[$id] = [];
         }
-        $ids = array_values(array_filter($matterIds, static fn (string $id): bool => preg_match(self::UUID, $id) === 1));
+        $ids = array_values(array_filter(
+            $matterIds,
+            static fn (string $id): bool => preg_match(self::UUID, $id) === 1,
+        ));
         if ($ids === []) {
             return $byMatter;
         }
         $marks = implode(', ', array_fill(0, count($ids), 'CAST(? AS uuid)'));
         $rows = $this->select(
-            'SELECT ' . MatterRows::ITEM_COLUMNS . " FROM items WHERE removed_at IS NULL AND matter_id IN ($marks) ORDER BY created_at, id",
+            'SELECT ' . MatterRows::ITEM_COLUMNS
+            . " FROM items WHERE removed_at IS NULL AND matter_id IN ($marks) ORDER BY created_at, id",
             $ids,
         );
         foreach ($rows as $row) {
@@ -102,7 +111,10 @@ final readonly class PostgresMatters implements Matters
         if (preg_match(self::UUID, $id) !== 1) {
             return null;
         }
-        $rows = $this->select('SELECT ' . MatterRows::ITEM_COLUMNS . ' FROM items WHERE id = ? AND removed_at IS NULL', [$id]);
+        $rows = $this->select(
+            'SELECT ' . MatterRows::ITEM_COLUMNS . ' FROM items WHERE id = ? AND removed_at IS NULL',
+            [$id],
+        );
 
         return $rows === [] ? null : MatterRows::item($rows[0]);
     }
@@ -193,7 +205,12 @@ final readonly class PostgresMatters implements Matters
             return [];
         }
         $keys = [];
-        foreach ($this->select("SELECT to_char(occurrence, 'YYYY-MM-DD') AS day, step FROM sent_reminders WHERE matter_id = ?", [$matterId]) as $row) {
+        foreach (
+            $this->select(
+                "SELECT to_char(occurrence, 'YYYY-MM-DD') AS day, step FROM sent_reminders WHERE matter_id = ?",
+                [$matterId],
+            ) as $row
+        ) {
             if (is_string($row['day'] ?? null) && is_string($row['step'] ?? null)) {
                 $keys[] = "{$row['day']}|{$row['step']}";
             }
@@ -207,7 +224,8 @@ final readonly class PostgresMatters implements Matters
         $sent = false;
         $this->transaction(function () use ($reminder, &$sent): void {
             $sent = $this->execute(
-                'INSERT INTO sent_reminders (matter_id, occurrence, step, sent_at) VALUES (?, ?, ?, now()) ON CONFLICT DO NOTHING',
+                'INSERT INTO sent_reminders (matter_id, occurrence, step, sent_at) VALUES (?, ?, ?, now()) '
+                . 'ON CONFLICT DO NOTHING',
                 [$reminder->matterId, $reminder->day->iso, $reminder->step],
             ) > 0;
             if ($sent) {
@@ -228,7 +246,11 @@ final readonly class PostgresMatters implements Matters
             ++$count;
         }
         $this->transaction(function () use ($reindexId, $count): void {
-            $this->events->record('matters.searchReindex.completed', $reindexId, ['reindexId' => $reindexId, 'count' => $count]);
+            $this->events->record(
+                'matters.searchReindex.completed',
+                $reindexId,
+                ['reindexId' => $reindexId, 'count' => $count],
+            );
         });
 
         return $count;
@@ -236,7 +258,10 @@ final readonly class PostgresMatters implements Matters
 
     public function purge(DateTimeImmutable $deletedBefore): int
     {
-        $rows = $this->select('SELECT id FROM matters WHERE deleted_at IS NOT NULL AND deleted_at < ?', [MatterRows::time($deletedBefore)]);
+        $rows = $this->select(
+            'SELECT id FROM matters WHERE deleted_at IS NOT NULL AND deleted_at < ?',
+            [MatterRows::time($deletedBefore)],
+        );
         $count = 0;
         foreach ($rows as $row) {
             $id = is_string($row['id'] ?? null) ? $row['id'] : null;
@@ -257,13 +282,18 @@ final readonly class PostgresMatters implements Matters
     {
         $row = MatterRows::matterRow($matter);
         $columns = array_keys($row);
-        $updates = implode(', ', array_map(static fn (string $c): string => "$c = EXCLUDED.$c", array_slice($columns, 1)));
+        $updates = implode(', ', array_map(
+            static fn (string $c): string => "$c = EXCLUDED.$c",
+            array_slice($columns, 1),
+        ));
         $this->execute(
             sprintf(
                 'INSERT INTO matters (%s) VALUES (%s) ON CONFLICT (id) DO UPDATE SET %s',
                 implode(', ', $columns),
                 implode(', ', array_map(
-                    static fn (string $c): string => in_array($c, ['recurrence', 'reminders'], true) ? 'CAST(? AS jsonb)' : '?',
+                    static fn (string $c): string => in_array($c, ['recurrence', 'reminders'], true)
+                        ? 'CAST(? AS jsonb)'
+                        : '?',
                     $columns,
                 )),
                 $updates,
@@ -281,7 +311,11 @@ final readonly class PostgresMatters implements Matters
     private function recordDocument(Matter $matter): void
     {
         if ($matter->deletedAt !== null) {
-            $this->events->record('matters.searchDocument.deleted', $matter->id, ['type' => 'matter', 'id' => $matter->id]);
+            $this->events->record(
+                'matters.searchDocument.deleted',
+                $matter->id,
+                ['type' => 'matter', 'id' => $matter->id],
+            );
 
             return;
         }
@@ -291,7 +325,11 @@ final readonly class PostgresMatters implements Matters
 
     private function recordNotification(Notification $notification): void
     {
-        $subject = preg_match('/[0-9a-f-]{36}/', $notification->link, $id) === 1 && isset($id[0]) ? $id[0] : $notification->dedupeKey;
+        $subject = preg_match(
+            '/[0-9a-f-]{36}/',
+            $notification->link,
+            $id,
+        ) === 1 && isset($id[0]) ? $id[0] : $notification->dedupeKey;
         $this->events->record('matters.notification.requested', $subject, $notification->data());
     }
 

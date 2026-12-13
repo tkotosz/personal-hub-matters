@@ -28,7 +28,11 @@ final readonly class ReminderStep
     {
         $path = ['input', 'reminders', (string) $index];
         if (preg_match('/^P(?!$)(\d+D)?(T(?=\d)(\d+H)?(\d+M)?)?$/', $before) !== 1) {
-            return new InvalidInput('INVALID_REMINDERS', $path, 'before is a duration in days, hours and minutes: P3D, PT1H, P1DT2H.');
+            return new InvalidInput(
+                'INVALID_REMINDERS',
+                $path,
+                'before is a duration in days, hours and minutes: P3D, PT1H, P1DT2H.',
+            );
         }
         if ($at !== null && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $at) !== 1) {
             return new InvalidInput('INVALID_REMINDERS', $path, 'at is a time, HH:MM.');
@@ -60,6 +64,9 @@ final readonly class ReminderStep
     /** When it goes out for an occurrence starting at `$start` on `$day`. */
     public function moment(Day $day, DateTimeImmutable $start, DateTimeZone $zone): DateTimeImmutable
     {
-        return $this->at === null ? $start->sub($this->interval) : $day->plusDays(-$this->interval->d)->at($this->at, $zone);
+        return $this->at === null ? $start->sub($this->interval) : $day->plusDays(-$this->interval->d)->at(
+            $this->at,
+            $zone,
+        );
     }
 }

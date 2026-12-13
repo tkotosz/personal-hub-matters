@@ -32,7 +32,11 @@ final readonly class DropLink
         }
         $related = $kind === LinkKind::Related && strcmp($request->fromId, $request->toId) > 0;
         $this->matters->removeLink(
-            $related ? Link::restore($request->toId, $kind, $request->fromId) : Link::restore($request->fromId, $kind, $request->toId),
+            $related ? Link::restore(
+                $request->toId,
+                $kind,
+                $request->fromId,
+            ) : Link::restore($request->fromId, $kind, $request->toId),
         );
 
         return $from;

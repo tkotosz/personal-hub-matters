@@ -9,7 +9,10 @@ use App\Application\PurgeMatters\Data\PurgeRound;
 use App\Application\Shared\OwnerClock;
 use App\Domain\Matters;
 
-/** The matters deleted more than 30 days ago removed for good (personal-hub's convention). The store can be down: that throws. */
+/**
+ * The matters deleted more than 30 days ago removed for good (personal-hub's convention). The store
+ * can be down: that throws.
+ */
 final readonly class PurgeOld
 {
     public const int RETENTION_DAYS = 30;
@@ -20,6 +23,9 @@ final readonly class PurgeOld
 
     public function __invoke(PurgeRound $round): Purged
     {
-        return new Purged($this->matters->purge($this->clock->now()->modify(sprintf('-%d days', self::RETENTION_DAYS))));
+        return new Purged($this->matters->purge($this->clock->now()->modify(sprintf(
+            '-%d days',
+            self::RETENTION_DAYS,
+        ))));
     }
 }

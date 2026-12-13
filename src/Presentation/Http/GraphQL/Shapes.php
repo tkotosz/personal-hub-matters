@@ -53,7 +53,10 @@ final readonly class Shapes
             'items' => array_map(self::item(...), $view->items),
             'itemCount' => count($view->items),
             'occurrences' => array_map($this->occurrence(...), $view->occurrences),
-            'links' => array_map(fn (LinkView $l): array => ['kind' => $l->kind, 'matter' => $this->matter($l->other)], $view->links),
+            'links' => array_map(
+                fn (LinkView $l): array => ['kind' => $l->kind, 'matter' => $this->matter($l->other)],
+                $view->links,
+            ),
             'waitsFor' => array_map($this->matter(...), $view->waitsFor),
         ];
     }
@@ -110,7 +113,9 @@ final readonly class Shapes
             'nodes' => array_map($this->view(...), $page->matters),
             'pageInfo' => [
                 'hasNextPage' => $page->hasNextPage,
-                'endCursor' => $page->hasNextPage ? Connection::encodeCursor((string) ($offset + count($page->matters))) : null,
+                'endCursor' => $page->hasNextPage
+                    ? Connection::encodeCursor((string) ($offset + count($page->matters)))
+                    : null,
             ],
             'totalCount' => $page->totalCount,
         ];
@@ -139,7 +144,11 @@ final readonly class Shapes
     public static function userErrors(InvalidInput|NotFound|NotAllowed $error): array
     {
         return [match (true) {
-            $error instanceof InvalidInput => ['path' => $error->path, 'code' => $error->code, 'message' => $error->message],
+            $error instanceof InvalidInput => [
+                'path' => $error->path,
+                'code' => $error->code,
+                'message' => $error->message,
+            ],
             $error instanceof NotFound => ['path' => ['id'], 'code' => 'NOT_FOUND', 'message' => $error->message],
             $error instanceof NotAllowed => ['path' => [], 'code' => $error->code, 'message' => $error->message],
         }];

@@ -65,6 +65,7 @@ final class RemindersContext implements Context
     #[Then('the owner is notified :title')]
     public function isNotified(string $title): void
     {
-        Assert::same(array_map(static fn (Notification $n): string => $n->title, $this->matters->notifications), [$title]);
+        $titles = array_map(static fn (Notification $n): string => $n->title, $this->matters->notifications);
+        Assert::same($titles, [$title]);
     }
 }

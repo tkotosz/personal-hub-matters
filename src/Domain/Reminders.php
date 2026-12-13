@@ -64,14 +64,22 @@ final readonly class Reminders
         foreach ($steps as $step) {
             $ahead = max($ahead, $step->daysAhead() + 1);
         }
-        $days = $timing->isRecurring() ? $timing->daysBetween($today->plusDays(-1), $today->plusDays($ahead)) : [$timing->day];
+        $days = $timing->isRecurring() ? $timing->daysBetween(
+            $today->plusDays(-1),
+            $today->plusDays($ahead),
+        ) : [$timing->day];
         $sent = array_flip($sent);
         $due = [];
         foreach ($days as $day) {
             $start = $timing->startsOn($day, $zone);
             foreach ($steps as $step) {
                 $moment = $step->moment($day, $start, $zone);
-                $reminder = new DueReminder($matter->id, $day, $step->key(), self::notification($matter, $day, $step->key(), $today, $zone));
+                $reminder = new DueReminder(
+                    $matter->id,
+                    $day,
+                    $step->key(),
+                    self::notification($matter, $day, $step->key(), $today, $zone),
+                );
                 if (self::isDue($matter, $moment, $now, $zone) && !isset($sent[$reminder->key()])) {
                     $due[] = $reminder;
                 }
@@ -80,8 +88,14 @@ final readonly class Reminders
         $overdueSince = $timing->day;
         if ($matter->reminders === null && $timing->kind === TimeKind::Deadline && $overdueSince->isBefore($today)) {
             $step = "overdue:$today->iso";
-            $reminder = new DueReminder($matter->id, $overdueSince, $step, self::notification($matter, $overdueSince, $step, $today, $zone));
-            if (self::isDue($matter, $today->at(self::OVERDUE_AT, $zone), $now, $zone) && !isset($sent[$reminder->key()])) {
+            $reminder = new DueReminder(
+                $matter->id,
+                $overdueSince,
+                $step,
+                self::notification($matter, $overdueSince, $step, $today, $zone),
+            );
+            $moment = $today->at(self::OVERDUE_AT, $zone);
+            if (self::isDue($matter, $moment, $now, $zone) && !isset($sent[$reminder->key()])) {
                 $due[] = $reminder;
             }
         }
@@ -108,7 +122,10 @@ final readonly class Reminders
         foreach (array_slice($days, 0, 3) as $day) {
             foreach ($steps as $step) {
                 $moment = $step->moment($day, $timing->startsOn($day, $zone), $zone);
-                $snoozed = $matter->snoozedUntil !== null && Day::ofMoment($moment, $zone)->isBefore($matter->snoozedUntil);
+                $snoozed = $matter->snoozedUntil !== null && Day::ofMoment(
+                    $moment,
+                    $zone,
+                )->isBefore($matter->snoozedUntil);
                 if ($moment > $now && !$snoozed && ($next === null || $moment < $next)) {
                     $next = $moment;
                 }
@@ -138,16 +155,25 @@ final readonly class Reminders
         );
     }
 
-    private static function isDue(Matter $matter, DateTimeImmutable $moment, DateTimeImmutable $now, DateTimeZone $zone): bool
-    {
+    private static function isDue(
+        Matter $matter,
+        DateTimeImmutable $moment,
+        DateTimeImmutable $now,
+        DateTimeZone $zone,
+    ): bool {
         return $moment <= $now
             && $moment > $now->modify('-1 day')
             && $moment >= $matter->createdAt
             && ($matter->snoozedUntil === null || !Day::ofMoment($moment, $zone)->isBefore($matter->snoozedUntil));
     }
 
-    private static function notification(Matter $matter, Day $day, string $step, Day $today, DateTimeZone $zone): Notification
-    {
+    private static function notification(
+        Matter $matter,
+        Day $day,
+        string $step,
+        Day $today,
+        DateTimeZone $zone,
+    ): Notification {
         $timing = $matter->timing;
         $left = $today->daysUntil($day);
         $when = match (true) {
@@ -170,7 +196,9 @@ final readonly class Reminders
                 $timing->countStyle === CountStyle::Age => "turns $years",
                 default => self::ordinal($years) . ' anniversary',
             };
-            $text = ucfirst($when) . ($timing->time === null ? '' : " at $timing->time") . ($count === null ? '.' : ": $count.");
+            $text = ucfirst($when)
+                . ($timing->time === null ? '' : " at $timing->time")
+                . ($count === null ? '.' : ": $count.");
             $urgency = Urgency::Normal;
         }
 

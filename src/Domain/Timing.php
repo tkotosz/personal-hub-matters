@@ -57,11 +57,16 @@ final readonly class Timing
         if ($time !== null && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time) !== 1) {
             return new InvalidInput('INVALID_TIME', [...$path, 'time'], 'A time is HH:MM, 00:00 to 23:59.');
         }
-        if ($kind === TimeKind::Deadline && ($durationMinutes !== null || $recurrence !== null || $firstYear !== null)) {
+        $more = $durationMinutes !== null || $recurrence !== null || $firstYear !== null;
+        if ($kind === TimeKind::Deadline && $more) {
             return new InvalidInput('INVALID_TIME', $path, 'A deadline has a day (and maybe a time), nothing else.');
         }
         if ($durationMinutes !== null && ($durationMinutes < 1 || $durationMinutes > self::MAX_DURATION)) {
-            return new InvalidInput('INVALID_TIME', [...$path, 'durationMinutes'], 'A duration is 1 minute to 31 days.');
+            return new InvalidInput(
+                'INVALID_TIME',
+                [...$path, 'durationMinutes'],
+                'A duration is 1 minute to 31 days.',
+            );
         }
         if ($firstYear !== null && $recurrence?->frequency !== Frequency::Yearly) {
             return new InvalidInput('INVALID_TIME', [...$path, 'firstYear'], 'Only a yearly matter counts years.');
@@ -121,7 +126,11 @@ final readonly class Timing
      */
     public function before(Day $day, int $count): array
     {
-        return $this->day === null || $this->recurrence === null ? [] : $this->recurrence->before($this->day, $day, $count);
+        return $this->day === null || $this->recurrence === null ? [] : $this->recurrence->before(
+            $this->day,
+            $day,
+            $count,
+        );
     }
 
     /** How many years an occurrence counts since the first year ("turns 35"): null without a first year. */

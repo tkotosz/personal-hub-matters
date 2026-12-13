@@ -33,7 +33,10 @@ final readonly class Day
         return $year >= 1 && checkdate($month, $day, $year) ? new self($text) : null;
     }
 
-    /** The day a year, month and day give; a day past the month's end is the month's last day (31 Feb → 28 or 29 Feb). */
+    /**
+     * The day a year, month and day give; a day past the month's end is the month's last day (31 Feb →
+     * 28 or 29 Feb).
+     */
     public static function of(int $year, int $month, int $day): self
     {
         $months = $year * 12 + $month - 1;

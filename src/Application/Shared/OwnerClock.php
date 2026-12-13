@@ -9,7 +9,10 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Psr\Clock\ClockInterface;
 
-/** Now, and the owner's time zone (`MATTERS_TIME_ZONE`, Europe/Budapest by default): matters' days and times are local. */
+/**
+ * Now, and the owner's time zone (`MATTERS_TIME_ZONE`, Europe/Budapest by default): matters' days and
+ * times are local.
+ */
 final readonly class OwnerClock
 {
     public function __construct(private ClockInterface $clock, public DateTimeZone $zone)

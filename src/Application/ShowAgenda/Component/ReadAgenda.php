@@ -22,7 +22,11 @@ final readonly class ReadAgenda
         $from = Day::from($query->from);
         $to = Day::from($query->to);
         if ($from === null || $to === null || $to->isBefore($from) || $from->daysUntil($to) > 366) {
-            return new InvalidInput('INVALID_DATE', ['from'], 'from and to are days (YYYY-MM-DD), to not before from, at most 366 days apart.');
+            return new InvalidInput(
+                'INVALID_DATE',
+                ['from'],
+                'from and to are days (YYYY-MM-DD), to not before from, at most 366 days apart.',
+            );
         }
 
         return new Agenda($this->views->agenda($from, $to, $query->withPast));

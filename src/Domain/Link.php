@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Domain;
 
-/** A link between two matters, from the first one's side: `from` blocks / comes before / is part of / is related to `to`. */
+/**
+ * A link between two matters, from the first one's side: `from` blocks / comes before / is part of /
+ * is related to `to`.
+ */
 final readonly class Link
 {
     private function __construct(public string $from, public LinkKind $kind, public string $to)

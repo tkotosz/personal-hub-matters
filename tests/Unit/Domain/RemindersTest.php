@@ -11,6 +11,7 @@ use App\Domain\ReminderStep;
 use App\Domain\TimeKind;
 use App\Domain\Timing;
 use App\Domain\Title;
+use DateTimeImmutable as NativeDateTimeImmutable;
 use DateTimeZone;
 use LogicException;
 use PHPUnit\Framework\TestCase;
@@ -22,18 +23,32 @@ final class RemindersTest extends TestCase
     {
         $matter = self::deadline('2026-12-21');
 
-        self::assertSame('2026-12-18 09:00', self::local(Reminders::next($matter, self::at('2026-12-14 09:00'), self::zone())));
-        self::assertSame('2026-12-21 13:00', self::local(Reminders::next($matter, self::at('2026-12-21 10:00'), self::zone())));
-        self::assertSame('2026-12-23 09:00', self::local(Reminders::next($matter, self::at('2026-12-22 10:00'), self::zone())));
+        self::assertSame(
+            '2026-12-18 09:00',
+            self::local(Reminders::next($matter, self::at('2026-12-14 09:00'), self::zone())),
+        );
+        self::assertSame(
+            '2026-12-21 13:00',
+            self::local(Reminders::next($matter, self::at('2026-12-21 10:00'), self::zone())),
+        );
+        self::assertSame(
+            '2026-12-23 09:00',
+            self::local(Reminders::next($matter, self::at('2026-12-22 10:00'), self::zone())),
+        );
     }
 
     public function testAReminderMissedByMoreThanADayIsSkipped(): void
     {
         $matter = self::deadline('2026-12-21');
 
-        self::assertSame([], array_map(static fn ($r): string => $r->step, Reminders::due($matter, self::at('2026-12-15 09:01'), self::zone(), [])));
-        self::assertSame(['P7D@09:00'], array_map(static fn ($r): string => $r->step, Reminders::due($matter, self::at('2026-12-14 20:00'), self::zone(), [])));
-        self::assertSame([], Reminders::due($matter, self::at('2026-12-14 20:00'), self::zone(), ['2026-12-21|P7D@09:00']));
+        $late = Reminders::due($matter, self::at('2026-12-15 09:01'), self::zone(), []);
+        $inTime = Reminders::due($matter, self::at('2026-12-14 20:00'), self::zone(), []);
+        self::assertSame([], array_map(static fn ($r): string => $r->step, $late));
+        self::assertSame(['P7D@09:00'], array_map(static fn ($r): string => $r->step, $inTime));
+        self::assertSame(
+            [],
+            Reminders::due($matter, self::at('2026-12-14 20:00'), self::zone(), ['2026-12-21|P7D@09:00']),
+        );
     }
 
     public function testStepsAreChecked(): void
@@ -66,7 +81,7 @@ final class RemindersTest extends TestCase
         return new DateTimeImmutable($local, self::zone());
     }
 
-    private static function local(?\DateTimeImmutable $moment): ?string
+    private static function local(?NativeDateTimeImmutable $moment): ?string
     {
         return $moment?->setTimezone(self::zone())->format('Y-m-d H:i');
     }

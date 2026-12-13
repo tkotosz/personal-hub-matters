@@ -58,7 +58,10 @@ final readonly class Arguments
             $recurrence === [] ? null : new RecurrenceInput(
                 self::string($recurrence, 'frequency') ?? '',
                 self::int($recurrence, 'interval') ?? 1,
-                array_values(array_filter(is_array($recurrence['weekdays'] ?? null) ? $recurrence['weekdays'] : [], is_string(...))),
+                array_values(array_filter(
+                    is_array($recurrence['weekdays'] ?? null) ? $recurrence['weekdays'] : [],
+                    is_string(...),
+                )),
                 self::string($recurrence, 'until'),
                 self::int($recurrence, 'count'),
             ),
