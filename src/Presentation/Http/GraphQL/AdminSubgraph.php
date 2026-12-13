@@ -4,15 +4,46 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http\GraphQL;
 
-use App\Application\ListNotes\Data\NotesQuery;
-use App\Application\ListNotes\ListNotes;
-use App\Application\WriteNote\Data\NewNote;
-use App\Application\WriteNote\WriteNote;
-use App\Domain\InvalidText;
-use App\Domain\Note;
-use DateTimeImmutable;
-use DateTimeZone;
-use PersonalHub\Sdk\GraphQL\Connection;
+use App\Application\AddItem\AddItem;
+use App\Application\AddItem\Data\AddedItem;
+use App\Application\AddItem\Data\NewItem;
+use App\Application\CloseMatter\CloseMatter;
+use App\Application\CloseMatter\Data\Closing;
+use App\Application\CreateMatter\CreateMatter;
+use App\Application\CreateMatter\Data\NewMatter;
+use App\Application\DeleteMatter\Data\Deletion;
+use App\Application\DeleteMatter\DeleteMatter;
+use App\Application\LinkMatters\Data\LinkRequest;
+use App\Application\LinkMatters\LinkMatters;
+use App\Application\ListMatters\Data\ListQuery;
+use App\Application\ListMatters\ListMatters;
+use App\Application\RemoveItem\Data\ItemRemoval;
+use App\Application\RemoveItem\Data\RemovedItem;
+use App\Application\RemoveItem\RemoveItem;
+use App\Application\ReopenMatter\Data\Reopening;
+use App\Application\ReopenMatter\ReopenMatter;
+use App\Application\RestoreMatter\Data\Restoration;
+use App\Application\RestoreMatter\RestoreMatter;
+use App\Application\Shared\TimeInput;
+use App\Application\ShowAgenda\Data\AgendaQuery;
+use App\Application\ShowAgenda\ShowAgenda;
+use App\Application\ShowMatter\Data\MatterQuery;
+use App\Application\ShowMatter\ShowMatter;
+use App\Application\ShowRadar\Data\RadarQuery;
+use App\Application\ShowRadar\ShowRadar;
+use App\Application\SnoozeMatter\Data\Snooze;
+use App\Application\SnoozeMatter\SnoozeMatter;
+use App\Application\UnlinkMatters\UnlinkMatters;
+use App\Application\UpdateMatter\Data\MatterChange;
+use App\Application\UpdateMatter\UpdateMatter;
+use App\Application\Views\MatterList;
+use App\Application\Views\MatterView;
+use App\Application\Views\OccurrenceView;
+use App\Domain\InvalidInput;
+use App\Domain\Matter;
+use App\Domain\NotAllowed;
+use App\Domain\NotFound;
+use GraphQL\Error\UserError;
 use RuntimeException;
 use Tkotosz\GraphQLFederation\Subgraph;
 use Turnout\Pipeline\BrokenPipe;
@@ -29,7 +60,7 @@ final class AdminSubgraph
 {
     private ?Subgraph $subgraph = null;
 
-    public function __construct(private readonly Pipelines $pipelines)
+    public function __construct(private readonly Pipelines $pipelines, private readonly Shapes $shapes)
     {
     }
 
@@ -38,74 +69,220 @@ final class AdminSubgraph
         return $this->subgraph ??= new Subgraph(
             sdl: file_get_contents(dirname(__DIR__, 4) . '/schema/admin.graphql'),
             resolvers: [
-                'Query.mattersNotes' => fn (mixed $root, array $args): array => $this->notes($args),
-                'Mutation.createMattersNote' => fn (mixed $root, array $args): array => $this->createNote($args),
+                'Query.matter' => fn (mixed $root, array $args): ?array => $this->matter(Arguments::string($args, 'id') ?? ''),
+                'Query.agenda' => fn (mixed $root, array $args): array => $this->agenda($args),
+                'Query.radar' => fn (): array => $this->radar(),
+                'Query.shelf' => fn (mixed $root, array $args): array => $this->page(MatterList::Shelf, $args),
+                'Query.recentMatters' => fn (mixed $root, array $args): array => $this->page(MatterList::Recent, $args, 10)['nodes'],
+                'Query.findMatters' => fn (mixed $root, array $args): array => $this->page(MatterList::Found, $args),
+                'Query.closedMatters' => fn (mixed $root, array $args): array => $this->page(MatterList::Closed, $args),
+                'Query.deletedMatters' => fn (mixed $root, array $args): array => $this->page(MatterList::Deleted, $args),
+                'Mutation.createMatter' => fn (mixed $root, array $args): array => $this->createMatter($args),
+                'Mutation.updateMatter' => fn (mixed $root, array $args): array => $this->updateMatter($args),
+                'Mutation.addMatterNote' => fn (mixed $root, array $args): array => $this->addItem('NOTE', $args),
+                'Mutation.addMatterLink' => fn (mixed $root, array $args): array => $this->addItem('LINK', $args),
+                'Mutation.addMatterFile' => fn (mixed $root, array $args): array => $this->addItem('FILE', $args),
+                'Mutation.removeMatterItem' => fn (mixed $root, array $args): array => $this->removeItem($args),
+                'Mutation.closeMatter' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                    CloseMatter::class,
+                    new Closing(Arguments::string($args, 'id') ?? '', Arguments::string($args, 'outcome')),
+                )),
+                'Mutation.reopenMatter' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                    ReopenMatter::class,
+                    new Reopening(Arguments::string($args, 'id') ?? ''),
+                )),
+                'Mutation.linkMatters' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                    LinkMatters::class,
+                    self::linkRequest($args),
+                )),
+                'Mutation.unlinkMatters' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                    UnlinkMatters::class,
+                    self::linkRequest($args),
+                )),
+                'Mutation.snoozeMatter' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                    SnoozeMatter::class,
+                    new Snooze(Arguments::string($args, 'id') ?? '', Arguments::string($args, 'until')),
+                )),
+                'Mutation.deleteMatter' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                    DeleteMatter::class,
+                    new Deletion(Arguments::string($args, 'id') ?? ''),
+                )),
+                'Mutation.restoreMatter' => fn (mixed $root, array $args): array => $this->payload($this->pipelines->run(
+                    RestoreMatter::class,
+                    new Restoration(Arguments::string($args, 'id') ?? ''),
+                )),
+            ],
+            references: [
+                'Matter' => fn (array $representation): ?array => $this->matter(
+                    is_string($representation['id'] ?? null) ? $representation['id'] : '',
+                ),
             ],
         );
     }
 
-    /**
-     * @param array<string, mixed> $args
-     * @return array<string, mixed>
-     */
-    private function notes(array $args): array
+    /** @return array<string, mixed>|null */
+    private function matter(string $id): ?array
     {
-        $first = Connection::first(is_int($args['first'] ?? null) ? $args['first'] : null);
-        $after = Connection::decodeCursor(is_string($args['after'] ?? null) ? $args['after'] : null);
-        $page = $this->pipelines->run(ListNotes::class, new NotesQuery(max(1, min(100, $first)), $after));
-        if ($page instanceof BrokenPipe) {
-            throw new RuntimeException('The notes could not be read', 0, $page->exception);
-        }
-        $last = $page->notes === [] ? null : $page->notes[array_key_last($page->notes)];
-
-        return [
-            'nodes' => array_map(self::note(...), $page->notes),
-            'pageInfo' => [
-                'hasNextPage' => $page->hasNextPage,
-                'endCursor' => $last === null ? null : Connection::encodeCursor($last->id),
-            ],
-            'totalCount' => $page->totalCount,
-        ];
-    }
-
-    /**
-     * @param array<string, mixed> $args
-     * @return array<string, mixed>
-     */
-    private function createNote(array $args): array
-    {
-        $input = is_array($args['input'] ?? null) ? $args['input'] : [];
-        $text = is_string($input['text'] ?? null) ? $input['text'] : '';
-        $note = $this->pipelines->run(WriteNote::class, new NewNote($text));
+        $view = $this->pipelines->run(ShowMatter::class, new MatterQuery($id));
 
         return match (true) {
-            $note instanceof Note => ['note' => self::note($note), 'userErrors' => []],
-            $note instanceof InvalidText => ['note' => null, 'userErrors' => [[
-                'path' => ['input', 'text'],
-                'code' => 'INVALID_TEXT',
-                'message' => 'A note is 1 to 500 characters, not only spaces.',
-            ]]],
-            $note instanceof BrokenPipe => throw new RuntimeException(
-                'The note could not be saved',
-                0,
-                $note->exception,
-            ),
+            $view instanceof MatterView => $this->shapes->view($view),
+            $view instanceof NotFound => null,
+            $view instanceof BrokenPipe => throw new RuntimeException('The matter could not be read', 0, $view->exception),
         };
     }
 
-    /** @return array<string, mixed> */
-    private static function note(Note $note): array
+    /**
+     * @param array<string, mixed> $args
+     * @return list<array<string, mixed>>
+     */
+    private function agenda(array $args): array
     {
-        return [
-            'id' => $note->id,
-            'text' => $note->text->asString(),
-            'createdAt' => self::time($note->createdAt),
-            'acknowledgedAt' => $note->acknowledgedAt === null ? null : self::time($note->acknowledgedAt),
-        ];
+        $agenda = $this->pipelines->run(ShowAgenda::class, new AgendaQuery(
+            Arguments::string($args, 'from') ?? '',
+            Arguments::string($args, 'to') ?? '',
+            ($args['withPast'] ?? false) === true,
+        ));
+
+        return match (true) {
+            $agenda instanceof InvalidInput => throw new UserError($agenda->message),
+            $agenda instanceof BrokenPipe => throw new RuntimeException('The agenda could not be read', 0, $agenda->exception),
+            default => array_map(fn (OccurrenceView $o): array => $this->shapes->occurrence($o), $agenda->entries),
+        };
     }
 
-    private static function time(DateTimeImmutable $time): string
+    /** @return list<array<string, mixed>> */
+    private function radar(): array
     {
-        return $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v\Z');
+        $radar = $this->pipelines->run(ShowRadar::class, new RadarQuery());
+        if ($radar instanceof BrokenPipe) {
+            throw new RuntimeException('The radar could not be read', 0, $radar->exception);
+        }
+
+        return array_map($this->shapes->view(...), $radar->matters);
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array{nodes: list<array<string, mixed>>, pageInfo: array<string, mixed>, totalCount: int}
+     */
+    private function page(MatterList $list, array $args, int $default = 20): array
+    {
+        [$first, $offset] = Arguments::paging($args, $default);
+        $page = $this->pipelines->run(ListMatters::class, new ListQuery($list, $first, $offset, Arguments::string($args, 'query')));
+        if ($page instanceof BrokenPipe) {
+            throw new RuntimeException('The matters could not be read', 0, $page->exception);
+        }
+        /** @var array{nodes: list<array<string, mixed>>, pageInfo: array<string, mixed>, totalCount: int} */
+        return $this->shapes->page($page, $offset);
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function createMatter(array $args): array
+    {
+        $input = Arguments::input($args);
+        $time = Arguments::input($input, 'time');
+
+        return $this->payload($this->pipelines->run(CreateMatter::class, new NewMatter(
+            Arguments::string($input, 'title') ?? '',
+            $time === [] ? TimeInput::none() : Arguments::time($time),
+        )));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function updateMatter(array $args): array
+    {
+        $input = Arguments::input($args);
+        $time = Arguments::input($input, 'time');
+
+        return $this->payload($this->pipelines->run(UpdateMatter::class, new MatterChange(
+            Arguments::string($args, 'id') ?? '',
+            Arguments::string($input, 'title'),
+            $time === [] ? null : Arguments::time($time),
+            Arguments::reminders($input),
+            ($input['defaultReminders'] ?? false) === true,
+        )));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function addItem(string $kind, array $args): array
+    {
+        $input = Arguments::input($args);
+        $added = $this->pipelines->run(AddItem::class, new NewItem(
+            Arguments::string($input, 'matterId') ?? '',
+            $kind,
+            Arguments::string($input, 'occurrence'),
+            Arguments::string($input, 'text'),
+            Arguments::string($input, 'url'),
+            Arguments::string($input, 'title'),
+            Arguments::string($input, 'fileId'),
+            Arguments::string($input, 'path'),
+            Arguments::string($input, 'name'),
+            Arguments::string($input, 'mediaType'),
+            Arguments::int($input, 'size'),
+        ));
+
+        return match (true) {
+            $added instanceof AddedItem => [
+                'item' => Shapes::item($added->item),
+                'matter' => $this->shapes->matter($added->matter),
+                'userErrors' => [],
+            ],
+            $added instanceof BrokenPipe => throw new RuntimeException('The item could not be saved', 0, $added->exception),
+            default => ['item' => null, 'matter' => null, 'userErrors' => Shapes::userErrors($added)],
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function removeItem(array $args): array
+    {
+        $removed = $this->pipelines->run(RemoveItem::class, new ItemRemoval(Arguments::string($args, 'id') ?? ''));
+
+        return match (true) {
+            $removed instanceof RemovedItem => [
+                'removedItemId' => $removed->itemId,
+                'matter' => $this->shapes->matter($removed->matter),
+                'userErrors' => [],
+            ],
+            $removed instanceof BrokenPipe => throw new RuntimeException('The item could not be removed', 0, $removed->exception),
+            default => ['removedItemId' => null, 'matter' => null, 'userErrors' => Shapes::userErrors($removed)],
+        };
+    }
+
+    /** @return array<string, mixed> a MatterPayload: the matter's page, or the user errors */
+    private function payload(Matter|NotFound|NotAllowed|InvalidInput|BrokenPipe $result): array
+    {
+        if ($result instanceof BrokenPipe) {
+            throw new RuntimeException('The matter could not be saved', 0, $result->exception);
+        }
+        if (!$result instanceof Matter) {
+            return ['matter' => null, 'userErrors' => Shapes::userErrors($result)];
+        }
+
+        return ['matter' => $this->matter($result->id) ?? $this->shapes->matter($result), 'userErrors' => []];
+    }
+
+    /** @param array<string, mixed> $args */
+    private static function linkRequest(array $args): LinkRequest
+    {
+        $input = Arguments::input($args);
+
+        return new LinkRequest(
+            Arguments::string($input, 'fromId') ?? '',
+            Arguments::string($input, 'kind') ?? '',
+            Arguments::string($input, 'toId') ?? '',
+        );
     }
 }

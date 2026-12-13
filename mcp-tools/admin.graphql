@@ -1,19 +1,101 @@
 # The service's tools for Claude (personal-hub contract/mcp-tools.md): one named operation per
 # tool; inputs come from the variables, descriptions from the directive and the schema.
 
-query MattersListNotes($first: Int = 20, $after: String)
-@mcpTool(name: "matters_list_notes", description: "Lists the example's notes, newest first. Page with `after` = the previous page's endCursor.") {
-  mattersNotes(first: $first, after: $after) {
-    nodes { id text createdAt acknowledgedAt }
+query MattersFind($query: String!, $first: Int = 20, $after: String)
+@mcpTool(name: "matters_find", description: "Finds the owner's matters (life admin: appointments, deadlines, birthdays, collections of notes and links) whose title, notes, links, file names or outcome hold every word; open and closed. Page with `after` = the previous page's endCursor.") {
+  findMatters(query: $query, first: $first, after: $after) {
+    nodes { id title status outcome time { kind date time recurrence { text } } closedAt touchedAt itemCount }
     pageInfo { hasNextPage endCursor }
     totalCount
   }
 }
 
-mutation MattersCreateNote($text: String!)
-@mcpTool(name: "matters_create_note", description: "Writes a note (1 to 500 characters). userErrors explains a refused text.") {
-  createMattersNote(input: { text: $text }) {
-    note { id text createdAt }
+query MattersGet($id: ID!)
+@mcpTool(name: "matters_get", description: "One matter with its timeline (notes, links, files newest first), its links to other matters, what it waits for, its reminders and, for a recurring one, its occurrences with their own items. Files open in the admin app at /ids/<fileId>.") {
+  matter(id: $id) {
+    id title status outcome snoozedUntil nextReminderAt nextOccurrence
+    time { kind date time durationMinutes firstYear countStyle recurrence { text until count } }
+    items { id kind occurrence createdAt text url title fileId name mediaType }
+    occurrences { date years items { id kind text url title name } }
+    links { kind matter { id title status } }
+    waitsFor { id title }
+  }
+}
+
+query MattersAgenda($from: String!, $to: String!)
+@mcpTool(name: "matters_agenda", description: "The owner's matters at a time between two days (YYYY-MM-DD, at most 366 days): appointments, events, birthdays and other recurring ones, day by day, with `years` for birthdays and anniversaries.") {
+  agenda(from: $from, to: $to) {
+    date years
+    matter { id title time { date time durationMinutes recurrence { text } countStyle } }
+  }
+}
+
+query MattersRadar
+@mcpTool(name: "matters_radar", description: "The owner's open matters with a deadline, the soonest first, with what each waits for and when its next reminder goes out.") {
+  radar { id title time { date time } nextReminderAt snoozedUntil waitsFor { id title } itemCount }
+}
+
+query MattersShelf($first: Int = 20, $after: String)
+@mcpTool(name: "matters_shelf", description: "The owner's open matters without a time (collecting, research, plans), recently touched first.") {
+  shelf(first: $first, after: $after) {
+    nodes { id title touchedAt itemCount }
+    pageInfo { hasNextPage endCursor }
+    totalCount
+  }
+}
+
+mutation MattersCreate($title: String!, $time: MatterTimeInput!)
+@mcpTool(name: "matters_create", description: "Creates a matter. time.kind: AT (a day YYYY-MM-DD, optional time HH:MM and durationMinutes, optional recurrence {frequency DAILY|WEEKLY|MONTHLY|YEARLY, interval, weekdays MO..SU, until or count}; for a yearly birthday or anniversary firstYear and countStyle AGE|ANNIVERSARY), DEADLINE (the last day, optional time) or NONE (collecting). Days and times are the owner's local (Europe/Budapest).") {
+  createMatter(input: { title: $title, time: $time }) {
+    matter { id title time { kind date time recurrence { text } } reminders { before at } }
+    userErrors { path code message }
+  }
+}
+
+mutation MattersAddNote($matterId: ID!, $text: String!, $occurrence: String)
+@mcpTool(name: "matters_add_note", description: "Adds a note to a matter's timeline (for a recurring matter, to an occurrence: by default the next one).") {
+  addMatterNote(input: { matterId: $matterId, text: $text, occurrence: $occurrence }) {
+    item { id kind occurrence createdAt }
+    userErrors { path code message }
+  }
+}
+
+mutation MattersAddLink($matterId: ID!, $url: String!, $title: String, $occurrence: String)
+@mcpTool(name: "matters_add_link", description: "Adds a web link (http or https) with a title to a matter's timeline, for example an article for a trip being planned. Look the title up rather than guess it.") {
+  addMatterLink(input: { matterId: $matterId, url: $url, title: $title, occurrence: $occurrence }) {
+    item { id kind url title }
+    userErrors { path code message }
+  }
+}
+
+mutation MattersClose($id: ID!, $outcome: String)
+@mcpTool(name: "matters_close", description: "Closes a matter with an optional one-line outcome (what was done: 'Booked for Dec 22, reference 4471'). Recurring matters never close. The open matters it blocked are told.") {
+  closeMatter(id: $id, outcome: $outcome) {
+    matter { id status outcome closedAt }
+    userErrors { path code message }
+  }
+}
+
+mutation MattersLink($fromId: ID!, $kind: MatterLinkInputKind!, $toId: ID!)
+@mcpTool(name: "matters_link", description: "Links two matters, from the first one's side: BLOCKS (the second waits for the first), BEFORE, PART_OF or RELATED. Circles are refused.") {
+  linkMatters(input: { fromId: $fromId, kind: $kind, toId: $toId }) {
+    matter { id title links { kind matter { id title } } }
+    userErrors { path code message }
+  }
+}
+
+mutation MattersSnooze($id: ID!, $until: String)
+@mcpTool(name: "matters_snooze", description: "No reminders of a matter before a day (YYYY-MM-DD); until null reminds again.") {
+  snoozeMatter(id: $id, until: $until) {
+    matter { id snoozedUntil nextReminderAt }
+    userErrors { path code message }
+  }
+}
+
+mutation MattersDelete($id: ID!)
+@mcpTool(name: "matters_delete", description: "Deletes a matter (restorable for 30 days in the admin app, then purged).", confirm: "always") {
+  deleteMatter(id: $id) {
+    matter { id status deletedAt }
     userErrors { path code message }
   }
 }

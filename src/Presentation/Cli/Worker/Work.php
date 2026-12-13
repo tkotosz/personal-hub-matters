@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace App\Presentation\Cli\Worker;
 
 use AMQPChannel;
+use App\Application\PurgeMatters\Data\PurgeRound;
+use App\Application\PurgeMatters\PurgeMatters;
+use App\Application\SendReminders\Data\ReminderRound;
+use App\Application\SendReminders\SendReminders;
 use App\Presentation\Events\HandleEvent;
 use App\Presentation\Events\Subscriptions;
 use Generator;
 use PDO;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Throwable;
 use Tkotosz\CloudEventsOutbox\Amqp\AmqpConsumer;
@@ -17,15 +22,17 @@ use Tkotosz\CloudEventsOutbox\Pdo\OutboxRelay;
 use Turnout\Console\Outcome;
 use Turnout\Console\Tone;
 use Turnout\Pipeline\Ask;
+use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Effects;
 use Turnout\Pipeline\Stop;
+use Turnout\Pipelines;
 
 /**
- * The worker's rounds, until asked to stop: the outbox sent to the broker, then the events
- * waiting on the service's queue handled. A round that fails is logged and the next one tries
- * again (a broker restarting, a database busy). After each round it reports, so a stop (Ctrl+C,
- * SIGTERM from `docker stop`) ends it between rounds. Scheduled jobs (a daily purge of
- * soft-deleted data, `PersonalHub\Sdk\Purge\PurgeRunner`) go here too, when the service has them.
+ * The worker's rounds, until asked to stop: once a minute the reminders due sent (into the
+ * outbox), once a day the matters deleted more than 30 days ago purged; then the outbox sent to
+ * the broker, and the events waiting on the service's queue handled. A round that fails is logged
+ * and the next one tries again (a broker restarting, a database busy). After each round it
+ * reports, so a stop (Ctrl+C, SIGTERM from `docker stop`) ends it between rounds.
  */
 final readonly class Work
 {
@@ -33,6 +40,8 @@ final readonly class Work
         private PDO $pdo,
         private AMQPChannel $channel,
         private HandleEvent $handle,
+        private Pipelines $pipelines,
+        private ClockInterface $clock,
         private LoggerInterface $logger,
     ) {
     }
@@ -43,13 +52,40 @@ final readonly class Work
     {
         $relay = new OutboxRelay($this->pdo, new AmqpPublisher($this->channel));
         $consumer = new AmqpConsumer($this->channel, Subscriptions::QUEUE, Subscriptions::PATTERNS);
+        $minute = '';
+        $day = '';
         for ($round = 1;; ++$round) {
+            $now = $this->clock->now();
+            if ($now->format('Y-m-d H:i') !== $minute) {
+                $minute = $now->format('Y-m-d H:i');
+                $this->scheduled($now->format('Y-m-d') !== $day);
+                $day = $now->format('Y-m-d');
+            }
             [$sent, $handled] = $this->round($relay, $consumer);
             if ($input->once || (yield from Ask::for(new Round($round, $sent, $handled))) instanceof Stop) {
                 return Outcome::text()->with(Tone::Note, "Stopped after $round rounds");
             }
             if ($sent === 0 && $handled === 0) {
                 sleep($input->pause);
+            }
+        }
+    }
+
+    /** The scheduled jobs: the reminders due (every minute), the purge (once a day, and at the start). */
+    private function scheduled(bool $newDay): void
+    {
+        $sent = $this->pipelines->run(SendReminders::class, new ReminderRound());
+        if ($sent instanceof BrokenPipe) {
+            $this->logger->error('Sending reminders failed: {message}', ['message' => $sent->exception->getMessage()]);
+        } elseif ($sent->count > 0) {
+            $this->logger->info('Reminders sent', ['count' => $sent->count]);
+        }
+        if ($newDay) {
+            $purged = $this->pipelines->run(PurgeMatters::class, new PurgeRound());
+            if ($purged instanceof BrokenPipe) {
+                $this->logger->error('Purging failed: {message}', ['message' => $purged->exception->getMessage()]);
+            } else {
+                $this->logger->info('Purged deleted matters', ['count' => $purged->count]);
             }
         }
     }

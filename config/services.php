@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Application\ListNotes\ReadModel\ListedNotes;
-use App\Domain\Notes;
+use App\Domain\Ids;
+use App\Domain\Matters;
 use App\Infrastructure\Events\CorrelationIdExtension;
 use App\Infrastructure\Postgres\Connection;
-use App\Infrastructure\Postgres\PostgresNotes;
+use App\Infrastructure\Postgres\PostgresMatters;
+use App\Infrastructure\Uuid7Ids;
 use App\Presentation\Cli\Cli;
 use App\Presentation\Http\Api;
 use App\Presentation\Http\Middleware;
@@ -50,10 +51,14 @@ return [
         $required($c, 'MESSAGE_BROKER_URL'),
     ),
 
-    // the example's notes, kept and read in PostgreSQL
-    Notes::class => PostgresNotes::class,
-    ListedNotes::class => PostgresNotes::class,
+    // the matters, kept in PostgreSQL; ids as UUIDv7; days and times in the owner's time zone
+    // (MATTERS_TIME_ZONE, Europe/Budapest by default)
+    Matters::class => PostgresMatters::class,
+    Ids::class => Uuid7Ids::class,
     ClockInterface::class => SystemClock::class,
+    DateTimeZone::class => static fn (Container $c): DateTimeZone => new DateTimeZone(
+        $c->get(Environment::class)->variable('MATTERS_TIME_ZONE') ?? 'Europe/Budapest',
+    ),
 
     // events: recorded in the outbox table in the change's transaction, with the trace and the
     // request's correlation id; handled once per event (Deduplication)

@@ -9,6 +9,8 @@ x-logging: &logging
 x-environment: &environment
   APP_ENV: prod
   SERVICE_NAME: matters
+  # Days and times of matters are the owner's local ones.
+  MATTERS_TIME_ZONE: ${MATTERS_TIME_ZONE:-Europe/Budapest}
   # From the platform's bin/add-service (written into .env.docker).
   DATABASE_URL: ${DATABASE_URL}
   MESSAGE_BROKER_URL: ${MESSAGE_BROKER_URL}
@@ -47,11 +49,12 @@ services:
       personal-hub.metrics: "8080"
       # The events it publishes and the patterns its queue is bound to (personal-hub
       # contract/labels.md; contract-verify compares the second with the broker's bindings,
-      # src/Presentation/Events/Subscriptions.php). An outside service it talks to directly would
-      # go in personal-hub.external (ids from contract/labels.md); the matters talks to none.
-      personal-hub.events.publishes: matters.note.created
-      personal-hub.events.consumes: matters.note.created
-      personal-hub.description: The template of personal-hub services built with Turnout
+      # src/Presentation/Events/Subscriptions.php): its matters' changes, notifications for the
+      # notifier, search documents for search, and search's reindex requests. It talks to no
+      # outside service (files are uploaded by the admin app, not through it).
+      personal-hub.events.publishes: matters.matter.*, matters.notification.requested, matters.searchDocument.*, matters.searchReindex.completed
+      personal-hub.events.consumes: search.reindex.requested
+      personal-hub.description: "The owner's matters (life admin): timelines, deadlines, reminders"
     depends_on:
       matters-migrate: { condition: service_completed_successfully }
     tmpfs: [/tmp]

@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace App\Presentation\Events;
 
-use App\Application\AcknowledgeNote\AcknowledgeNote;
-use App\Application\AcknowledgeNote\Data\NoteCreated;
+use App\Application\AnswerReindex\AnswerReindex;
+use App\Application\AnswerReindex\Data\ReindexAsked;
 use CloudEvents\V1\CloudEventInterface;
 use OpenTelemetry\API\Globals;
 use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
 use OpenTelemetry\API\Trace\SpanKind;
 use OpenTelemetry\API\Trace\StatusCode;
-use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Throwable;
@@ -30,7 +29,6 @@ final readonly class HandleEvent
     public function __construct(
         private Pipelines $pipelines,
         private Deduplication $once,
-        private ClockInterface $clock,
         private LoggerInterface $logger,
     ) {
     }
@@ -64,14 +62,23 @@ final readonly class HandleEvent
         }
     }
 
+    /** `{ reindexId, services }` (contract/search.md); services null: every service. */
+    private static function reindex(CloudEventInterface $event): ReindexAsked
+    {
+        $data = $event->getData();
+        $data = is_array($data) ? $data : [];
+        $services = is_array($data['services'] ?? null)
+            ? array_values(array_filter($data['services'], is_string(...)))
+            : null;
+
+        return new ReindexAsked(is_string($data['reindexId'] ?? null) ? $data['reindexId'] : $event->getId(), $services);
+    }
+
     /** @throws RuntimeException when the use case's store is down */
     private function work(CloudEventInterface $event): void
     {
         $result = match ($event->getType()) {
-            'matters.note.created' => $this->pipelines->run(
-                AcknowledgeNote::class,
-                new NoteCreated((string) $event->getSubject(), $this->clock->now()),
-            ),
+            'search.reindex.requested' => $this->pipelines->run(AnswerReindex::class, self::reindex($event)),
             default => null, // bound by mistake: nothing to do
         };
         if ($result instanceof BrokenPipe) {

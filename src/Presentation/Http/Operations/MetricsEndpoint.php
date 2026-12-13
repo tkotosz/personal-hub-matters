@@ -17,7 +17,7 @@ use Turnout\Pipeline\Pipeline;
 /**
  * GET /metrics (personal-hub contract): Prometheus text, metric names `matters_…`, read from the
  * database at each scrape: the events waiting in the outbox (an outbox that does not drain means
- * the worker or the broker is down; the platform's alert reads it) and the example's notes.
+ * the worker or the broker is down; the platform's alert reads it) and the open matters.
  */
 final readonly class MetricsEndpoint
 {
@@ -41,13 +41,13 @@ final readonly class MetricsEndpoint
             '# HELP matters_outbox_pending Events recorded and not yet sent to the broker.',
             '# TYPE matters_outbox_pending gauge',
             'matters_outbox_pending ' . $this->count('outbox'),
-            '# HELP matters_notes_total Notes kept.',
-            '# TYPE matters_notes_total gauge',
-            'matters_notes_total ' . $this->count('notes'),
+            '# HELP matters_open Open matters (not deleted).',
+            '# TYPE matters_open gauge',
+            'matters_open ' . $this->count("matters WHERE status = 'OPEN' AND deleted_at IS NULL"),
         ]) . "\n";
     }
 
-    /** @param 'outbox'|'notes' $table */
+    /** @param 'outbox'|"matters WHERE status = 'OPEN' AND deleted_at IS NULL" $table */
     private function count(string $table): int
     {
         $count = $this->pdo->query("SELECT COUNT(*) FROM $table");
