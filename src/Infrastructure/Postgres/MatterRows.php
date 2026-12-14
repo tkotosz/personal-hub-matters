@@ -14,6 +14,7 @@ use App\Domain\Matter;
 use App\Domain\MatterStatus;
 use App\Domain\Recurrence;
 use App\Domain\ReminderStep;
+use App\Domain\Tag;
 use App\Domain\TimeKind;
 use App\Domain\Timing;
 use App\Domain\Title;
@@ -25,8 +26,8 @@ use RuntimeException;
 
 /**
  * Matters and items to the tables' rows and back: times written as UTC with microseconds, read
- * back through to_char() (the columns `MATTER_COLUMNS` and `ITEM_COLUMNS` name), the recurrence
- * and the reminder steps as JSON.
+ * back through to_char() (the columns `MATTER_COLUMNS` and `ITEM_COLUMNS` name), the recurrence,
+ * the reminder steps and the tags as JSON.
  */
 final readonly class MatterRows
 {
@@ -38,7 +39,7 @@ final readonly class MatterRows
 
     public const string MATTER_COLUMNS = 'id, title, time_kind, to_char(day, \'YYYY-MM-DD\') AS day, time, '
         . 'duration_minutes, recurrence, first_year, count_style, reminders, '
-        . 'to_char(snoozed_until, \'YYYY-MM-DD\') AS snoozed_until, status, outcome, '
+        . 'to_char(snoozed_until, \'YYYY-MM-DD\') AS snoozed_until, status, outcome, tags, '
         . "to_char(created_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS created_at, '
         . "to_char(touched_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS touched_at, '
         . "to_char(closed_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS closed_at, '
@@ -77,6 +78,7 @@ final readonly class MatterRows
             'snoozed_until' => $matter->snoozedUntil?->iso,
             'status' => $matter->status->value,
             'outcome' => $matter->outcome,
+            'tags' => self::json(array_map(static fn (Tag $t): string => $t->asString(), $matter->tags)),
             'created_at' => self::time($matter->createdAt),
             'touched_at' => self::time($matter->touchedAt),
             'closed_at' => $matter->closedAt === null ? null : self::time($matter->closedAt),
@@ -152,6 +154,7 @@ final readonly class MatterRows
             self::day($row, 'snoozed_until'),
             $status,
             self::nullableString($row, 'outcome'),
+            self::tags($row),
             self::moment($row, 'created_at') ?? throw new RuntimeException('A stored matter has no time'),
             self::moment($row, 'touched_at') ?? throw new RuntimeException('A stored matter has no time'),
             self::moment($row, 'closed_at'),
@@ -188,6 +191,26 @@ final readonly class MatterRows
                 is_int($row['size'] ?? null) ? $row['size'] : null,
             ),
         );
+    }
+
+    /**
+     * @param array<array-key, mixed> $row
+     * @return list<Tag>
+     * @throws RuntimeException tags that are none
+     */
+    private static function tags(array $row): array
+    {
+        $tags = [];
+        $texts = self::decode($row['tags'] ?? null);
+        foreach (is_array($texts) ? $texts : [] as $text) {
+            $tag = is_string($text) ? Tag::from($text) : null;
+            if (!$tag instanceof Tag) {
+                throw new RuntimeException('A stored tag is not a tag');
+            }
+            $tags[] = $tag;
+        }
+
+        return $tags;
     }
 
     public static function time(DateTimeImmutable $time): string

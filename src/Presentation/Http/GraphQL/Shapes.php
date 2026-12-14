@@ -17,6 +17,7 @@ use App\Domain\MatterStatus;
 use App\Domain\NotAllowed;
 use App\Domain\NotFound;
 use App\Domain\ReminderStep;
+use App\Domain\Tag;
 use App\Domain\Weekday;
 use Closure;
 use DateTimeImmutable;
@@ -185,6 +186,7 @@ final readonly class Shapes
                 'countStyle' => $timing->countStyle?->value,
             ],
             'outcome' => $matter->outcome,
+            'tags' => array_map(static fn (Tag $t): string => $t->asString(), $matter->tags),
             'createdAt' => self::time($matter->createdAt),
             'touchedAt' => self::time($matter->touchedAt),
             'closedAt' => $matter->closedAt === null ? null : self::time($matter->closedAt),

@@ -8,8 +8,8 @@ use DateTimeZone;
 
 /**
  * A matter as personal-hub's search service keeps it (contract/search.md): type `matter`, its
- * title, the words of its items and its outcome, a link to its page, the date that matters, and
- * its kind and state as keywords.
+ * title, its tags and the words of its items and its outcome, a link to its page, the date that
+ * matters, and its kind, state and tags as keywords.
  */
 final readonly class SearchDocument
 {
@@ -29,7 +29,9 @@ final readonly class SearchDocument
     /** @param list<Item> $items */
     public static function of(Matter $matter, array $items, DateTimeZone $zone): self
     {
+        $tags = array_map(static fn (Tag $tag): string => $tag->asString(), $matter->tags);
         $words = array_filter([
+            implode(', ', $tags),
             $matter->outcome,
             ...array_map(static fn (Item $item): string => $item->words(), $items),
         ], static fn (?string $w): bool => $w !== null && $w !== '');
@@ -45,6 +47,7 @@ final readonly class SearchDocument
                 strtolower($matter->timing->kind->name),
                 strtolower($matter->status->name),
                 ...($matter->timing->isRecurring() ? ['recurring'] : []),
+                ...$tags,
             ],
         );
     }

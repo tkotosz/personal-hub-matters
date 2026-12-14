@@ -291,7 +291,7 @@ final readonly class PostgresMatters implements Matters
                 'INSERT INTO matters (%s) VALUES (%s) ON CONFLICT (id) DO UPDATE SET %s',
                 implode(', ', $columns),
                 implode(', ', array_map(
-                    static fn (string $c): string => in_array($c, ['recurrence', 'reminders'], true)
+                    static fn (string $c): string => in_array($c, ['recurrence', 'reminders', 'tags'], true)
                         ? 'CAST(? AS jsonb)'
                         : '?',
                     $columns,

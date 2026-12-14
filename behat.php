@@ -6,6 +6,7 @@ use App\Tests\Application\ItemsContext;
 use App\Tests\Application\LinksContext;
 use App\Tests\Application\MattersContext;
 use App\Tests\Application\RemindersContext;
+use App\Tests\Application\TagsContext;
 use App\Tests\TestContainer;
 use Behat\Config\Config;
 use Behat\Config\Profile;
@@ -26,6 +27,7 @@ return new Config()->withProfile(
             ItemsContext::class,
             LinksContext::class,
             RemindersContext::class,
+            TagsContext::class,
         ),
     ),
 );

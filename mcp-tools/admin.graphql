@@ -1,10 +1,10 @@
 # The service's tools for Claude (personal-hub contract/mcp-tools.md): one named operation per
 # tool; inputs come from the variables, descriptions from the directive and the schema.
 
-query MattersFind($query: String!, $first: Int = 20, $after: String)
-@mcpTool(name: "matters_find", description: "Finds the owner's matters (life admin: appointments, deadlines, birthdays, collections of notes and links) whose title, notes, links, file names or outcome hold every word; open and closed. Page with `after` = the previous page's endCursor.") {
-  findMatters(query: $query, first: $first, after: $after) {
-    nodes { id title status outcome time { kind date time recurrence { text } } closedAt touchedAt itemCount }
+query MattersFind($query: String, $tag: String, $first: Int = 20, $after: String)
+@mcpTool(name: "matters_find", description: "Finds the owner's matters (life admin: appointments, deadlines, birthdays, papers such as contracts, collections of notes and links) whose title, tags, notes, links, file names or outcome hold every word of `query`, and that have `tag` when given (case and accents ignored); give a query, a tag or both. Open and closed. matters_tags lists the tags in use. Page with `after` = the previous page's endCursor.") {
+  findMatters(query: $query, tag: $tag, first: $first, after: $after) {
+    nodes { id title status outcome tags time { kind date time recurrence { text } } closedAt touchedAt itemCount }
     pageInfo { hasNextPage endCursor }
     totalCount
   }
@@ -13,7 +13,7 @@ query MattersFind($query: String!, $first: Int = 20, $after: String)
 query MattersGet($id: ID!)
 @mcpTool(name: "matters_get", description: "One matter with its timeline (notes, links, files newest first), its links to other matters, what it waits for, its reminder steps (before the day, at a local time) with the next one due and, for a recurring one, its occurrences with their own items. Files open in the admin app at /ids/<fileId>.") {
   matter(id: $id) {
-    id title status outcome snoozedUntil nextReminderAt nextOccurrence
+    id title status outcome tags snoozedUntil nextReminderAt nextOccurrence
     reminders { before at } remindersAreDefault
     time { kind date time durationMinutes firstYear countStyle recurrence { text until count } }
     items { id kind occurrence createdAt text url title fileId name mediaType }
@@ -21,6 +21,11 @@ query MattersGet($id: ID!)
     links { kind matter { id title status } }
     waitsFor { id title }
   }
+}
+
+query MattersTags
+@mcpTool(name: "matters_tags", description: "Every tag in use on the owner's matters, with how many matters have it, the most used first. Use these spellings when tagging.") {
+  matterTags { name count }
 }
 
 query MattersAgenda($from: String!, $to: String!)
@@ -45,18 +50,18 @@ query MattersShelf($first: Int = 20, $after: String)
   }
 }
 
-mutation MattersCreate($title: String!, $time: MatterTimeInput!)
-@mcpTool(name: "matters_create", description: "Creates a matter. time.kind: AT (a day YYYY-MM-DD, optional time HH:MM and durationMinutes, optional recurrence {frequency DAILY|WEEKLY|MONTHLY|YEARLY, interval, weekdays MO..SU, until or count}; for a yearly birthday or anniversary firstYear and countStyle AGE|ANNIVERSARY), DEADLINE (the last day, optional time) or NONE (collecting). Days and times are the owner's local (Europe/Budapest). It gets its kind's default reminders; matters_update sets its own.") {
-  createMatter(input: { title: $title, time: $time }) {
-    matter { id title time { kind date time recurrence { text } } reminders { before at } }
+mutation MattersCreate($title: String!, $time: MatterTimeInput!, $tags: [String!])
+@mcpTool(name: "matters_create", description: "Creates a matter. time.kind: AT (a day YYYY-MM-DD, optional time HH:MM and durationMinutes, optional recurrence {frequency DAILY|WEEKLY|MONTHLY|YEARLY, interval, weekdays MO..SU, until or count}; for a yearly birthday or anniversary firstYear and countStyle AGE|ANNIVERSARY), DEADLINE (the last day, optional time) or NONE (collecting). Days and times are the owner's local (Europe/Budapest). It gets its kind's default reminders; matters_update sets its own. `tags`: words to find it by again (\"contract\", \"car\"); prefer tags already in use (matters_tags).") {
+  createMatter(input: { title: $title, time: $time, tags: $tags }) {
+    matter { id title tags time { kind date time recurrence { text } } reminders { before at } }
     userErrors { path code message }
   }
 }
 
-mutation MattersUpdate($id: ID!, $title: String, $time: MatterTimeInput, $reminders: [MatterReminderStepInput!], $defaultReminders: Boolean)
-@mcpTool(name: "matters_update", description: "Changes a matter's title, time (as in matters_create) or reminders; leave out what stays. `reminders` replaces its reminder steps with its own, each {before, at}: `before` an ISO 8601 duration before the matter's day, with `at` a local time HH:MM (then `before` is whole days: P3D, P0D for the day itself), or without `at` before its start time (PT1H). An empty list: no reminders. `defaultReminders: true` goes back to its kind's defaults (a deadline: 14, 7, 3, 2 and 1 days before at 09:00, on the day at 09:00, 13:00 and 17:00, then daily while overdue; own steps have no overdue reminders). Example: something usable from Dec 21 to Dec 31, a DEADLINE on Dec 31 with [{before: \"P10D\", at: \"09:00\"}, {before: \"P2D\", at: \"09:00\"}, {before: \"P0D\", at: \"09:00\"}], reminds on Dec 21, Dec 29 and Dec 31.") {
-  updateMatter(id: $id, input: { title: $title, time: $time, reminders: $reminders, defaultReminders: $defaultReminders }) {
-    matter { id title time { kind date time recurrence { text } } reminders { before at } remindersAreDefault nextReminderAt }
+mutation MattersUpdate($id: ID!, $title: String, $time: MatterTimeInput, $reminders: [MatterReminderStepInput!], $defaultReminders: Boolean, $tags: [String!])
+@mcpTool(name: "matters_update", description: "Changes a matter's title, time (as in matters_create), reminders or tags; leave out what stays. `tags` replaces all its tags (an empty list: none), so give the ones it keeps too. `reminders` replaces its reminder steps with its own, each {before, at}: `before` an ISO 8601 duration before the matter's day, with `at` a local time HH:MM (then `before` is whole days: P3D, P0D for the day itself), or without `at` before its start time (PT1H). An empty list: no reminders. `defaultReminders: true` goes back to its kind's defaults (a deadline: 14, 7, 3, 2 and 1 days before at 09:00, on the day at 09:00, 13:00 and 17:00, then daily while overdue; own steps have no overdue reminders). Example: something usable from Dec 21 to Dec 31, a DEADLINE on Dec 31 with [{before: \"P10D\", at: \"09:00\"}, {before: \"P2D\", at: \"09:00\"}, {before: \"P0D\", at: \"09:00\"}], reminds on Dec 21, Dec 29 and Dec 31.") {
+  updateMatter(id: $id, input: { title: $title, time: $time, reminders: $reminders, defaultReminders: $defaultReminders, tags: $tags }) {
+    matter { id title tags time { kind date time recurrence { text } } reminders { before at } remindersAreDefault nextReminderAt }
     userErrors { path code message }
   }
 }

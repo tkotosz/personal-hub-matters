@@ -16,6 +16,8 @@ type Matter @key(fields: "id") {
   status: MatterStatus!
   "The line it was closed with."
   outcome: String
+  "Words it is found by again (\"contract\", \"car\"), as typed; matched ignoring case and accents."
+  tags: [String!]!
   createdAt: DateTime!
   "When it last changed or got an item."
   touchedAt: DateTime!
@@ -50,6 +52,12 @@ type MatterTime {
   "For a yearly matter that counts: the first year (a birth year, a wedding year)."
   firstYear: Int
   countStyle: MatterCountStyle
+}
+
+type MatterTag {
+  name: String!
+  "How many matters (not deleted) have it."
+  count: Int!
 }
 
 enum MatterTimeKind { AT DEADLINE NONE }
@@ -175,6 +183,8 @@ input CreateMatterInput {
   "1 to 200 characters."
   title: String!
   time: MatterTimeInput!
+  "At most 20, each 1 to 40 characters; the same tag twice is kept once. A tag in use on other matters keeps their spelling."
+  tags: [String!]
 }
 
 input UpdateMatterInput {
@@ -184,6 +194,8 @@ input UpdateMatterInput {
   reminders: [MatterReminderStepInput!]
   "Back to its kind's default reminders."
   defaultReminders: Boolean
+  "Replaces its tags (an empty list: none); as in CreateMatterInput."
+  tags: [String!]
 }
 
 input AddMatterNoteInput {
@@ -227,8 +239,10 @@ type Query {
   shelf(first: Int = 20, after: String): MatterConnection!
   "The open matters, recently touched first (to pick one, as when sharing)."
   recentMatters(first: Int = 10): [Matter!]!
-  "Matters whose title, items or outcome hold every word (case and accents ignored), open and closed."
-  findMatters(query: String!, first: Int = 20, after: String): MatterConnection!
+  "Matters whose title, tags, items or outcome hold every word and that have the tag (case and accents ignored), open and closed, recently touched first. Give words, a tag or both."
+  findMatters(query: String, tag: String, first: Int = 20, after: String): MatterConnection!
+  "Every tag in use on matters (not deleted), the most used first."
+  matterTags: [MatterTag!]!
   "The closed matters and the one-off events that are over, newest first."
   closedMatters(first: Int = 20, after: String): MatterConnection!
   "The deleted matters (restorable for 30 days), the latest deleted first."

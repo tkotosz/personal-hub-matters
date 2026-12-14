@@ -16,6 +16,7 @@ use App\Domain\Matters;
 use App\Domain\Notification;
 use App\Domain\Recurrence;
 use App\Domain\ReminderStep;
+use App\Domain\Tag;
 use App\Domain\TimeKind;
 use App\Domain\Timing;
 use App\Domain\Title;
@@ -73,7 +74,12 @@ final class MattersTest extends TestCase
         self::assertInstanceOf(Timing::class, $timing);
         $step = ReminderStep::from('PT30M', null);
         self::assertInstanceOf(ReminderStep::class, $step);
+        $sport = Tag::from('Sport');
+        $pool = Tag::from('Uszoda, bérlet');
+        self::assertInstanceOf(Tag::class, $sport);
+        self::assertInstanceOf(Tag::class, $pool);
         $matter = self::matter(self::A, 'Swimming', $timing)
+            ->tagged([$sport, $pool], self::at('2026-12-13T10:00:00.123456Z'))
             ->withReminders([$step], self::at('2026-12-13T10:00:00.123456Z'))
             ->snoozedUntil(self::day('2026-12-20'), self::at('2026-12-13T10:00:00.123456Z'));
 
