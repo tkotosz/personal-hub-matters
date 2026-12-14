@@ -7,7 +7,6 @@ namespace App\Presentation\Http\GraphQL;
 use App\Application\Shared\RecurrenceInput;
 use App\Application\Shared\ReminderInput;
 use App\Application\Shared\TimeInput;
-use PersonalHub\Sdk\GraphQL\Connection;
 
 /**
  * GraphQL's arguments read into the use cases' inputs. GraphQL has checked their types already;
@@ -103,7 +102,9 @@ final readonly class Arguments
     }
 
     /**
-     * `first` (1 to 100, `$default` when not given) and the offset `after` names (0 at the start).
+     * `first` (1 to 100, `$default` when not given) and the offset `after` names (0 at the start, and
+     * for a cursor that is not ours). A cursor is the offset, base64 (`cursor()`); the SDK's
+     * cursors hold ids, so its decoder refuses these.
      *
      * @param array<string, mixed> $args
      * @return array{int<1, 100>, int<0, max>}
@@ -111,9 +112,17 @@ final readonly class Arguments
     public static function paging(array $args, int $default = 20): array
     {
         $first = max(1, min(100, self::int($args, 'first') ?? $default));
-        $after = Connection::decodeCursor(self::string($args, 'after'));
-        $offset = $after !== null && ctype_digit($after) ? (int) $after : 0;
+        $cursor = self::string($args, 'after') ?? '';
+        // false is an answer here, not a failure: a cursor that is not ours
+        $after = base64_decode($cursor, true); // @phpstan-ignore theCodingMachineSafe.function
+        $offset = is_string($after) && ctype_digit($after) ? (int) $after : 0;
 
         return [$first, max(0, $offset)];
+    }
+
+    /** The cursor of the page that starts at an offset (paging() reads it). */
+    public static function cursor(int $offset): string
+    {
+        return base64_encode((string) $offset);
     }
 }
