@@ -40,10 +40,7 @@ In personal-hub, `make contract-verify` checks it with the other services.
 
 ## Made from the starter
 
-Made from `personal-hub-turnout-starter` (`bin/rename matters`), the example replaced. One
-dependency comes from a branch through a Composer VCS repository until it is released:
-`tkotosz/cloudevents-outbox` `dev-turnout` (the PDO outbox, relay and deduplication, the AMQP
-publisher and consumer).
+Made from `personal-hub-turnout-starter` (`bin/rename matters`), the example replaced.
 
 ## Layout and tests
 
