@@ -22,7 +22,6 @@ use App\Domain\Weekday;
 use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
-use PersonalHub\Sdk\GraphQL\Connection;
 use RuntimeException;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipelines;
@@ -115,7 +114,7 @@ final readonly class Shapes
             'pageInfo' => [
                 'hasNextPage' => $page->hasNextPage,
                 'endCursor' => $page->hasNextPage
-                    ? Connection::encodeCursor((string) ($offset + count($page->matters)))
+                    ? Arguments::cursor($offset + count($page->matters))
                     : null,
             ],
             'totalCount' => $page->totalCount,
