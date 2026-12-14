@@ -17,6 +17,8 @@ use App\Application\LinkMatters\Data\LinkRequest;
 use App\Application\LinkMatters\LinkMatters;
 use App\Application\ListMatters\Data\ListQuery;
 use App\Application\ListMatters\ListMatters;
+use App\Application\ListTags\Data\TagsQuery;
+use App\Application\ListTags\ListTags;
 use App\Application\RemoveItem\Data\ItemRemoval;
 use App\Application\RemoveItem\Data\RemovedItem;
 use App\Application\RemoveItem\RemoveItem;
@@ -39,6 +41,7 @@ use App\Application\UpdateMatter\UpdateMatter;
 use App\Application\Views\MatterList;
 use App\Application\Views\MatterView;
 use App\Application\Views\OccurrenceView;
+use App\Application\Views\TagCount;
 use App\Domain\InvalidInput;
 use App\Domain\Matter;
 use App\Domain\NotAllowed;
@@ -78,6 +81,7 @@ final class AdminSubgraph
                 'Query.findMatters' => fn (mixed $r, array $a): array => $this->page(MatterList::Found, $a),
                 'Query.closedMatters' => fn (mixed $r, array $a): array => $this->page(MatterList::Closed, $a),
                 'Query.deletedMatters' => fn (mixed $r, array $a): array => $this->page(MatterList::Deleted, $a),
+                'Query.matterTags' => fn (): array => $this->tags(),
                 'Mutation.createMatter' => fn (mixed $r, array $a): array => $this->createMatter($a),
                 'Mutation.updateMatter' => fn (mixed $r, array $a): array => $this->updateMatter($a),
                 'Mutation.addMatterNote' => fn (mixed $r, array $a): array => $this->addItem('NOTE', $a),
@@ -160,6 +164,17 @@ final class AdminSubgraph
         };
     }
 
+    /** @return list<array{name: string, count: int}> */
+    private function tags(): array
+    {
+        $tags = $this->pipelines->run(ListTags::class, new TagsQuery());
+        if ($tags instanceof BrokenPipe) {
+            throw new RuntimeException('The tags could not be read', 0, $tags->exception);
+        }
+
+        return array_map(static fn (TagCount $t): array => ['name' => $t->name, 'count' => $t->count], $tags->tags);
+    }
+
     /** @return list<array<string, mixed>> */
     private function radar(): array
     {
@@ -180,7 +195,7 @@ final class AdminSubgraph
         [$first, $offset] = Arguments::paging($args, $default);
         $page = $this->pipelines->run(
             ListMatters::class,
-            new ListQuery($list, $first, $offset, Arguments::string($args, 'query')),
+            new ListQuery($list, $first, $offset, Arguments::string($args, 'query'), Arguments::string($args, 'tag')),
         );
         if ($page instanceof BrokenPipe) {
             throw new RuntimeException('The matters could not be read', 0, $page->exception);
@@ -201,6 +216,7 @@ final class AdminSubgraph
         return $this->payload($this->pipelines->run(CreateMatter::class, new NewMatter(
             Arguments::string($input, 'title') ?? '',
             $time === [] ? TimeInput::none() : Arguments::time($time),
+            Arguments::strings($input, 'tags') ?? [],
         )));
     }
 
@@ -219,6 +235,7 @@ final class AdminSubgraph
             $time === [] ? null : Arguments::time($time),
             Arguments::reminders($input),
             ($input['defaultReminders'] ?? false) === true,
+            Arguments::strings($input, 'tags'),
         )));
     }
 

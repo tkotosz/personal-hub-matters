@@ -9,7 +9,7 @@ use DateTimeZone;
 
 /**
  * A matter (Hungarian *ügy*): a living folder with a title, a time (or none), a timeline of
- * items and links to other matters. It is open until the owner closes it with an optional
+ * items, links to other matters and tags to find it by again. It is open until the owner closes it with an optional
  * outcome line; recurring matters never close (they end with an `until`). A one-off event whose
  * time is over is past by itself.
  *
@@ -17,7 +17,10 @@ use DateTimeZone;
  */
 final readonly class Matter
 {
-    /** @param list<ReminderStep>|null $reminders */
+    /**
+     * @param list<ReminderStep>|null $reminders
+     * @param list<Tag> $tags
+     */
     public function __construct(
         public string $id,
         public Title $title,
@@ -26,6 +29,7 @@ final readonly class Matter
         public ?Day $snoozedUntil,
         public MatterStatus $status,
         public ?string $outcome,
+        public array $tags,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $touchedAt,
         public ?DateTimeImmutable $closedAt = null,
@@ -35,7 +39,7 @@ final readonly class Matter
 
     public static function open(string $id, Title $title, Timing $timing, DateTimeImmutable $at): self
     {
-        return new self($id, $title, $timing, null, null, MatterStatus::Open, null, $at, $at);
+        return new self($id, $title, $timing, null, null, MatterStatus::Open, null, [], $at, $at);
     }
 
     public function isOpen(): bool
@@ -80,6 +84,7 @@ final readonly class Matter
             $this->snoozedUntil,
             $this->status,
             $this->outcome,
+            $this->tags,
             $this->createdAt,
             $at,
             $this->closedAt,
@@ -97,11 +102,47 @@ final readonly class Matter
             $until,
             $this->status,
             $this->outcome,
+            $this->tags,
             $this->createdAt,
             $at,
             $this->closedAt,
             $this->deletedAt,
         );
+    }
+
+    /**
+     * Its tags replaced (an empty list: none).
+     *
+     * @param list<Tag> $tags
+     */
+    public function tagged(array $tags, DateTimeImmutable $at): self
+    {
+        return new self(
+            $this->id,
+            $this->title,
+            $this->timing,
+            $this->reminders,
+            $this->snoozedUntil,
+            $this->status,
+            $this->outcome,
+            $tags,
+            $this->createdAt,
+            $at,
+            $this->closedAt,
+            $this->deletedAt,
+        );
+    }
+
+    /** Whether it has the tag (case and accents ignored). */
+    public function hasTag(Tag $tag): bool
+    {
+        foreach ($this->tags as $own) {
+            if ($own->key() === $tag->key()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Touched: something was added to its timeline. */
@@ -131,6 +172,7 @@ final readonly class Matter
             $this->snoozedUntil,
             MatterStatus::Closed,
             $outcome,
+            $this->tags,
             $this->createdAt,
             $at,
             $at,
@@ -153,6 +195,7 @@ final readonly class Matter
             $this->snoozedUntil,
             MatterStatus::Open,
             null,
+            $this->tags,
             $this->createdAt,
             $at,
             null,
@@ -185,6 +228,7 @@ final readonly class Matter
             $this->snoozedUntil,
             $this->status,
             $this->outcome,
+            $this->tags,
             $this->createdAt,
             $this->touchedAt,
             $this->closedAt,
@@ -202,6 +246,7 @@ final readonly class Matter
             $this->snoozedUntil,
             $this->status,
             $this->outcome,
+            $this->tags,
             $this->createdAt,
             $touchedAt ?? $this->touchedAt,
             $this->closedAt,

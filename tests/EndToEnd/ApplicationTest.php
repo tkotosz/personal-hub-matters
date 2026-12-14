@@ -102,6 +102,44 @@ final class ApplicationTest extends TestCase
         ]]]], Responses::json($answer));
     }
 
+    public function testTagsAreGivenFoundAndCounted(): void
+    {
+        $kernel = TestContainer::kernel();
+        $mortgage = self::create($kernel, 'Take the mortgage', '{ kind: NONE }');
+        self::query(
+            $kernel,
+            'mutation($id: ID!) { updateMatter(id: $id, input: { tags: ["Contract", "Mortgage"] }) '
+            . '{ userErrors { code } } }',
+            ['id' => $mortgage],
+        );
+        $insurance = self::query(
+            $kernel,
+            'mutation { createMatter(input: { title: "Home insurance", time: { kind: NONE }, tags: ["contract"] }) '
+            . '{ matter { tags } userErrors { code } } }',
+        );
+
+        $answer = self::query(
+            $kernel,
+            '{ findMatters(tag: "CONTRACT") { nodes { title tags } totalCount } matterTags { name count } }',
+        );
+
+        self::assertSame(
+            ['data' => ['createMatter' => ['matter' => ['tags' => ['Contract']], 'userErrors' => []]]],
+            Responses::json($insurance),
+        );
+        self::assertSame(['data' => [
+            'findMatters' => [
+                // the test clock stands still: both touched at once, kept in the order they were made
+                'nodes' => [
+                    ['title' => 'Take the mortgage', 'tags' => ['Contract', 'Mortgage']],
+                    ['title' => 'Home insurance', 'tags' => ['Contract']],
+                ],
+                'totalCount' => 2,
+            ],
+            'matterTags' => [['name' => 'Contract', 'count' => 2], ['name' => 'Mortgage', 'count' => 1]],
+        ]], Responses::json($answer));
+    }
+
     public function testARefusedInputIsAUserError(): void
     {
         $answer = self::query(

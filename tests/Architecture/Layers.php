@@ -50,6 +50,8 @@ final class Layers
                 Selector::classname(DateTimeZone::class),
                 Selector::classname(DateInterval::class),
                 Selector::classname(Exception::class),
+                // folding accents off for matching words and tags (Words)
+                Selector::classname(Normalizer::class),
                 // what was refused (InvalidInput, NotFound, NotAllowed) is a domain error, as the pipeline knows them
                 Selector::classname(DomainError::class),
             )

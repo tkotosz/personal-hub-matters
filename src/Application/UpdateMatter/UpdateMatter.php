@@ -12,7 +12,7 @@ use App\Domain\NotFound;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The use case: a matter's title, time or reminders changed. */
+/** The use case: a matter's title, time, reminders or tags changed. */
 final readonly class UpdateMatter
 {
     /** @return Pipeline<MatterChange, Matter, NotFound|InvalidInput|BrokenPipe> */

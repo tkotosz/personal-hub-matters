@@ -305,7 +305,7 @@ final class MattersContext implements Context
 
     private function start(string $title, TimeInput $time): void
     {
-        $this->last->value = $this->pipelines->run(CreateMatter::class, new NewMatter($title, $time));
+        $this->last->value = $this->pipelines->run(CreateMatter::class, new NewMatter($title, $time, []));
         if ($this->last->value instanceof Matter) {
             $this->last->matterId = $this->last->value->id;
             $this->last->ids[$title] = $this->last->value->id;

@@ -3,14 +3,16 @@
 The owner's matters (Hungarian *ügy*), a [personal-hub](https://github.com/tkotosz/personal-hub)
 service built with the [Turnout](https://turnout.readthedocs.io/) framework: life admin as living
 folders. A matter has a title, a time (at a time, by a deadline, or none), a timeline of notes,
-links and files, and links to other matters (blocks, before, part of, related). It is closed with
+links and files, links to other matters (blocks, before, part of, related), and tags to find it by
+again (case and accents ignored). It is closed with
 an outcome line, not ticked; recurring matters (birthdays, the dentist) never close, and each
 occurrence keeps its own items. Deadlines remind more often as they near, events ahead of time,
 through personal-hub's notifier; every matter is a search document for personal-hub's search.
 
 - **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): the matter's page, the agenda,
-  the radar (deadlines), the shelf (no time), recent, found, closed and deleted lists; creating,
-  changing, adding items, closing, linking, snoozing, deleting.
+  the radar (deadlines), the shelf (no time), recent, found (by words, a tag or both), closed and
+  deleted lists, the tags in use; creating, changing (tags too), adding items, closing, linking,
+  snoozing, deleting.
 - **Events** (CloudEvents through the outbox): `matters.matter.*`,
   `matters.notification.requested` (contract/notifications.md), `matters.searchDocument.*` and
   `matters.searchReindex.completed` (contract/search.md); it consumes `search.reindex.requested`.

@@ -14,11 +14,10 @@ use App\Domain\Matters;
 use App\Domain\MatterStatus;
 use App\Domain\Reminders;
 use App\Domain\SearchDocument;
+use App\Domain\Tag;
 use App\Domain\TimeKind;
-use Normalizer;
+use App\Domain\Words;
 use RuntimeException;
-
-use function Safe\preg_replace;
 
 /**
  * The matters as the screens and Claude read them, built from the store: a matter's page, the
@@ -99,13 +98,44 @@ final readonly class MatterViews
     }
 
     /**
-     * A page of one of the lists.
+     * Every tag in use on the matters that are not deleted, each with how many have it, the most
+     * used first (then by name). A tag spelled differently on two matters is one tag, named as the
+     * oldest of them spells it.
+     *
+     * @return list<TagCount>
+     * @throws RuntimeException
+     */
+    public function tags(): array
+    {
+        $counts = [];
+        $names = [];
+        foreach ($this->matters->all() as $matter) {
+            foreach ($matter->tags as $tag) {
+                $counts[$tag->key()] = ($counts[$tag->key()] ?? 0) + 1;
+                $names[$tag->key()] ??= $tag->asString();
+            }
+        }
+        $tags = [];
+        foreach ($counts as $key => $count) {
+            $tags[] = new TagCount($names[$key], $count);
+        }
+        usort(
+            $tags,
+            static fn (TagCount $a, TagCount $b): int
+                => [$b->count, Words::fold($a->name)] <=> [$a->count, Words::fold($b->name)],
+        );
+
+        return $tags;
+    }
+
+    /**
+     * A page of one of the lists. Found: by every word, by a tag, or both.
      *
      * @param int<1, 100> $first
      * @param int<0, max> $offset
      * @throws RuntimeException
      */
-    public function page(MatterList $list, ?string $words, int $first, int $offset): MatterPage
+    public function page(MatterList $list, ?string $words, int $first, int $offset, ?Tag $tag = null): MatterPage
     {
         $now = $this->clock->now();
         $zone = $this->clock->zone;
@@ -119,7 +149,7 @@ final readonly class MatterViews
                 $matters,
                 static fn (Matter $m): bool => $m->status === MatterStatus::Open && !$m->isPast($now, $zone),
             ),
-            MatterList::Found => $this->found($matters, $words ?? ''),
+            MatterList::Found => $this->found($matters, $words ?? '', $tag),
             MatterList::Closed => array_filter(
                 $matters,
                 static fn (Matter $m): bool => $m->status === MatterStatus::Closed || $m->isPast($now, $zone),
@@ -261,24 +291,31 @@ final readonly class MatterViews
     }
 
     /**
-     * The matters whose title, items or outcome hold every word (case and accents ignored).
+     * The matters whose title, tags, items or outcome hold every word (case and accents ignored),
+     * and that have the tag when one is given. Neither words nor a tag: none.
      *
      * @param list<Matter> $matters
      * @return list<Matter>
      */
-    private function found(array $matters, string $words): array
+    private function found(array $matters, string $words, ?Tag $tag): array
     {
         $wanted = array_values(array_filter(
-            explode(' ', self::fold($words)),
+            explode(' ', Words::fold($words)),
             static fn (string $w): bool => $w !== '',
         ));
+        if ($tag !== null) {
+            $matters = array_values(array_filter($matters, static fn (Matter $m): bool => $m->hasTag($tag)));
+            if ($wanted === []) {
+                return $matters;
+            }
+        }
         if ($wanted === []) {
             return [];
         }
         $items = $this->matters->itemsOf(array_map(static fn (Matter $m): string => $m->id, $matters));
         $found = [];
         foreach ($matters as $matter) {
-            $text = self::fold(SearchDocument::of($matter, $items[$matter->id] ?? [], $this->clock->zone)->allWords());
+            $text = Words::fold(SearchDocument::of($matter, $items[$matter->id] ?? [], $this->clock->zone)->allWords());
             $all = true;
             foreach ($wanted as $word) {
                 $all = $all && str_contains($text, $word);
@@ -289,14 +326,5 @@ final readonly class MatterViews
         }
 
         return $found;
-    }
-
-    private static function fold(string $text): string
-    {
-        $lower = mb_strtolower($text);
-        $decomposed = Normalizer::normalize($lower, Normalizer::FORM_D);
-        $plain = preg_replace('/\\p{Mn}+/u', '', is_string($decomposed) ? $decomposed : $lower);
-
-        return preg_replace('/\\s+/u', ' ', $plain);
     }
 }

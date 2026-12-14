@@ -28,6 +28,19 @@ final readonly class Arguments
     }
 
     /**
+     * A list of strings, or null when it is not given.
+     *
+     * @param array<string, mixed> $args
+     * @return list<string>|null
+     */
+    public static function strings(array $args, string $name): ?array
+    {
+        $list = $args[$name] ?? null;
+
+        return is_array($list) ? array_values(array_filter($list, is_string(...))) : null;
+    }
+
+    /**
      * @param array<string, mixed> $args
      * @return array<string, mixed>
      */
