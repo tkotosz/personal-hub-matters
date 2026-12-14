@@ -20,9 +20,9 @@ use App\Domain\Matters;
 use App\Domain\NotFound;
 
 /**
- * The item made and kept in the matter's timeline, the matter touched. For a recurring matter it
- * goes to the occurrence given (one of its days), or to the next one (today or ahead; the last
- * one when it has ended). The store can be down: that throws.
+ * The item made and kept in the matter's timeline, the matter touched. It belongs to the matter
+ * itself, or, when a day is given, to that occurrence of a recurring matter (one of its days).
+ * The store can be down: that throws.
  */
 final readonly class KeepItem
 {
@@ -78,16 +78,12 @@ final readonly class KeepItem
                 'Only a recurring matter has occurrences.',
             );
         }
-        if ($day instanceof InvalidInput) {
+        if ($day === null || $day instanceof InvalidInput) {
             return $day;
         }
-        if ($day !== null) {
-            return $timing->daysBetween($day, $day) === []
-                ? new InvalidInput('INVALID_DATE', ['input', 'occurrence'], 'The matter does not fall on that day.')
-                : $day;
-        }
-        $today = $this->clock->today();
 
-        return $timing->nextOnOrAfter($today) ?? $timing->before($today, 1)[0] ?? $timing->day;
+        return $timing->daysBetween($day, $day) === []
+            ? new InvalidInput('INVALID_DATE', ['input', 'occurrence'], 'The matter does not fall on that day.')
+            : $day;
     }
 }

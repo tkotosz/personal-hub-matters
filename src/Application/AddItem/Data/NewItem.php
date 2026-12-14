@@ -7,7 +7,7 @@ namespace App\Application\AddItem\Data;
 /**
  * The command: an item for a matter's timeline. A note (`text`), a link (`url`, `title`), or a
  * file the files service keeps (`fileId`, `path`, `name`, `mediaType`, `size`). `occurrence`: the
- * day of a recurring matter's occurrence it belongs to (by default the next one).
+ * day of a recurring matter's occurrence it belongs to; none: the matter itself.
  */
 final readonly class NewItem
 {
