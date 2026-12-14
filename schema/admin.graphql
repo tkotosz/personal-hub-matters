@@ -201,7 +201,7 @@ input UpdateMatterInput {
 input AddMatterNoteInput {
   matterId: ID!
   text: String!
-  "For a recurring matter: the occurrence (YYYY-MM-DD); by default the next one."
+  "For a recurring matter: the occurrence (YYYY-MM-DD) it belongs to; none: the matter itself."
   occurrence: String
 }
 
@@ -209,6 +209,7 @@ input AddMatterLinkInput {
   matterId: ID!
   url: String!
   title: String
+  "As in AddMatterNoteInput."
   occurrence: String
 }
 
@@ -220,6 +221,7 @@ input AddMatterFileInput {
   name: String!
   mediaType: String
   size: Int
+  "As in AddMatterNoteInput."
   occurrence: String
 }
 

@@ -72,6 +72,13 @@ final class ItemsContext implements Context
         Assert::same($this->last->value->item->occurrence?->iso, $day);
     }
 
+    #[Then('the note belongs to the matter itself')]
+    public function belongsToMatter(): void
+    {
+        Assert::isInstanceOf($this->last->value, AddedItem::class);
+        Assert::null($this->last->value->item->occurrence);
+    }
+
     private function add(NewItem $item): void
     {
         $this->last->value = $this->pipelines->run(AddItem::class, $item);

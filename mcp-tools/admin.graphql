@@ -67,7 +67,7 @@ mutation MattersUpdate($id: ID!, $title: String, $time: MatterTimeInput, $remind
 }
 
 mutation MattersAddNote($matterId: ID!, $text: String!, $occurrence: String)
-@mcpTool(name: "matters_add_note", description: "Adds a note to a matter's timeline (for a recurring matter, to an occurrence: by default the next one).") {
+@mcpTool(name: "matters_add_note", description: "Adds a note to a matter's timeline. On a recurring matter it belongs to the matter itself (shown with every occurrence), unless `occurrence` (YYYY-MM-DD) names one of its days, for something about that day only.") {
   addMatterNote(input: { matterId: $matterId, text: $text, occurrence: $occurrence }) {
     item { id kind occurrence createdAt }
     userErrors { path code message }
@@ -75,7 +75,7 @@ mutation MattersAddNote($matterId: ID!, $text: String!, $occurrence: String)
 }
 
 mutation MattersAddLink($matterId: ID!, $url: String!, $title: String, $occurrence: String)
-@mcpTool(name: "matters_add_link", description: "Adds a web link (http or https) with a title to a matter's timeline, for example an article for a trip being planned. Look the title up rather than guess it.") {
+@mcpTool(name: "matters_add_link", description: "Adds a web link (http or https) with a title to a matter's timeline, for example an article for a trip being planned. Look the title up rather than guess it. `occurrence` as in matters_add_note.") {
   addMatterLink(input: { matterId: $matterId, url: $url, title: $title, occurrence: $occurrence }) {
     item { id kind url title }
     userErrors { path code message }
@@ -83,7 +83,7 @@ mutation MattersAddLink($matterId: ID!, $url: String!, $title: String, $occurren
 }
 
 mutation MattersAddFile($matterId: ID!, $fileId: ID!, $path: String!, $name: String!, $mediaType: String, $size: Int, $occurrence: String)
-@mcpTool(name: "matters_add_file", description: "Adds a file already in the hub to a matter's timeline, for example a photo the owner attached to the chat. First put it at `matters/<matter id>/<name>`: files_upload_url, then files_move with the id the upload answered. Then pass its id, that path and its name, with its media type and size when known; for a recurring matter `occurrence` (YYYY-MM-DD) picks the occurrence, by default the next one.") {
+@mcpTool(name: "matters_add_file", description: "Adds a file already in the hub to a matter's timeline, for example a photo the owner attached to the chat. First put it at `matters/<matter id>/<name>`: files_upload_url, then files_move with the id the upload answered. Then pass its id, that path and its name, with its media type and size when known; `occurrence` as in matters_add_note.") {
   addMatterFile(input: { matterId: $matterId, fileId: $fileId, path: $path, name: $name, mediaType: $mediaType, size: $size, occurrence: $occurrence }) {
     item { id kind occurrence createdAt fileId name mediaType }
     userErrors { path code message }

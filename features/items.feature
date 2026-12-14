@@ -6,7 +6,8 @@ Feature: Add items to a matter
   Rules:
     - A note is 1 to 10000 characters; a link an http or https address with an optional title.
     - A file is kept by the files service in the matter's folder (matters/<matter id>/...).
-    - An item of a recurring matter goes to an occurrence: the one given, or the next one.
+    - An item belongs to the matter itself; on a recurring matter it can belong to one of its
+      occurrences instead, when that day is given.
     - Items are found by search.
 
   Background:
@@ -30,9 +31,14 @@ Feature: Add items to a matter
     When the owner adds the file "activities/route.gpx"
     Then it is refused with "INVALID_ITEM"
 
-  Scenario: A recurring matter's item goes to its next occurrence
+  Scenario: A recurring matter's item belongs to the matter itself
     Given the owner started "Dentist" at "2026-06-10 10:00" every 6 months
-    When the owner adds the note "Bring the X-ray"
+    When the owner adds the note "Dr. Kovács, 2nd floor"
+    Then the note belongs to the matter itself
+
+  Scenario: An item for one occurrence of a recurring matter
+    Given the owner started "Dentist" at "2026-06-10 10:00" every 6 months
+    When the owner adds the note "Bring the X-ray" for "2027-06-10"
     Then the note belongs to the occurrence "2027-06-10"
 
   Scenario: An item for a day the matter does not fall on is refused
