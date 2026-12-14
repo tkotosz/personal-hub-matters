@@ -45,9 +45,17 @@ query MattersShelf($first: Int = 20, $after: String)
 }
 
 mutation MattersCreate($title: String!, $time: MatterTimeInput!)
-@mcpTool(name: "matters_create", description: "Creates a matter. time.kind: AT (a day YYYY-MM-DD, optional time HH:MM and durationMinutes, optional recurrence {frequency DAILY|WEEKLY|MONTHLY|YEARLY, interval, weekdays MO..SU, until or count}; for a yearly birthday or anniversary firstYear and countStyle AGE|ANNIVERSARY), DEADLINE (the last day, optional time) or NONE (collecting). Days and times are the owner's local (Europe/Budapest).") {
+@mcpTool(name: "matters_create", description: "Creates a matter. time.kind: AT (a day YYYY-MM-DD, optional time HH:MM and durationMinutes, optional recurrence {frequency DAILY|WEEKLY|MONTHLY|YEARLY, interval, weekdays MO..SU, until or count}; for a yearly birthday or anniversary firstYear and countStyle AGE|ANNIVERSARY), DEADLINE (the last day, optional time) or NONE (collecting). Days and times are the owner's local (Europe/Budapest). It gets its kind's default reminders; matters_update sets its own.") {
   createMatter(input: { title: $title, time: $time }) {
     matter { id title time { kind date time recurrence { text } } reminders { before at } }
+    userErrors { path code message }
+  }
+}
+
+mutation MattersUpdate($id: ID!, $title: String, $time: MatterTimeInput, $reminders: [MatterReminderStepInput!], $defaultReminders: Boolean)
+@mcpTool(name: "matters_update", description: "Changes a matter's title, time (as in matters_create) or reminders; leave out what stays. `reminders` replaces its reminder steps with its own, each {before, at}: `before` an ISO 8601 duration before the matter's day, with `at` a local time HH:MM (then `before` is whole days: P3D, P0D for the day itself), or without `at` before its start time (PT1H). An empty list: no reminders. `defaultReminders: true` goes back to its kind's defaults (a deadline: 14, 7, 3, 2 and 1 days before at 09:00, on the day at 09:00, 13:00 and 17:00, then daily while overdue; own steps have no overdue reminders). Example: something usable from Dec 21 to Dec 31, a DEADLINE on Dec 31 with [{before: \"P10D\", at: \"09:00\"}, {before: \"P2D\", at: \"09:00\"}, {before: \"P0D\", at: \"09:00\"}], reminds on Dec 21, Dec 29 and Dec 31.") {
+  updateMatter(id: $id, input: { title: $title, time: $time, reminders: $reminders, defaultReminders: $defaultReminders }) {
+    matter { id title time { kind date time recurrence { text } } reminders { before at } remindersAreDefault nextReminderAt }
     userErrors { path code message }
   }
 }
@@ -64,6 +72,14 @@ mutation MattersAddLink($matterId: ID!, $url: String!, $title: String, $occurren
 @mcpTool(name: "matters_add_link", description: "Adds a web link (http or https) with a title to a matter's timeline, for example an article for a trip being planned. Look the title up rather than guess it.") {
   addMatterLink(input: { matterId: $matterId, url: $url, title: $title, occurrence: $occurrence }) {
     item { id kind url title }
+    userErrors { path code message }
+  }
+}
+
+mutation MattersAddFile($matterId: ID!, $fileId: ID!, $path: String!, $name: String!, $mediaType: String, $size: Int, $occurrence: String)
+@mcpTool(name: "matters_add_file", description: "Adds a file already in the hub to a matter's timeline, for example a photo the owner attached to the chat. First put it at `matters/<matter id>/<name>`: files_upload_url, then files_move with the id the upload answered. Then pass its id, that path and its name, with its media type and size when known; for a recurring matter `occurrence` (YYYY-MM-DD) picks the occurrence, by default the next one.") {
+  addMatterFile(input: { matterId: $matterId, fileId: $fileId, path: $path, name: $name, mediaType: $mediaType, size: $size, occurrence: $occurrence }) {
+    item { id kind occurrence createdAt fileId name mediaType }
     userErrors { path code message }
   }
 }
