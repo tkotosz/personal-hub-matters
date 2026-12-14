@@ -11,9 +11,10 @@ query MattersFind($query: String!, $first: Int = 20, $after: String)
 }
 
 query MattersGet($id: ID!)
-@mcpTool(name: "matters_get", description: "One matter with its timeline (notes, links, files newest first), its links to other matters, what it waits for, its reminders and, for a recurring one, its occurrences with their own items. Files open in the admin app at /ids/<fileId>.") {
+@mcpTool(name: "matters_get", description: "One matter with its timeline (notes, links, files newest first), its links to other matters, what it waits for, its reminder steps (before the day, at a local time) with the next one due and, for a recurring one, its occurrences with their own items. Files open in the admin app at /ids/<fileId>.") {
   matter(id: $id) {
     id title status outcome snoozedUntil nextReminderAt nextOccurrence
+    reminders { before at } remindersAreDefault
     time { kind date time durationMinutes firstYear countStyle recurrence { text until count } }
     items { id kind occurrence createdAt text url title fileId name mediaType }
     occurrences { date years items { id kind text url title name } }
