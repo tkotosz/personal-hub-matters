@@ -6,6 +6,10 @@ x-logging: &logging
   driver: json-file
   options: { max-size: 10m, max-file: "3" }
 
+# The runs where something broke, kept to replay (README "Failed runs"): every container of the
+# service writes them to the same volume, which lasts across deploys.
+x-traces: &traces matters-traces:/app/var/traces
+
 x-environment: &environment
   APP_ENV: prod
   SERVICE_NAME: matters
@@ -33,6 +37,7 @@ services:
     healthcheck: { disable: true }
     # Scratch space in memory (personal-hub contract: temporary files).
     tmpfs: [/tmp]
+    volumes: [*traces]
     logging: *logging
 
   matters:
@@ -55,9 +60,12 @@ services:
       personal-hub.events.publishes: matters.matter.*, matters.notification.requested, matters.searchDocument.*, matters.searchReindex.completed
       personal-hub.events.consumes: search.reindex.requested
       personal-hub.description: "The owner's matters (life admin): timelines, deadlines, reminders"
+      # Its volumes besides matters-cache (personal-hub contract: temporary files).
+      personal-hub.writable-volumes: matters-traces
     depends_on:
       matters-migrate: { condition: service_completed_successfully }
     tmpfs: [/tmp]
+    volumes: [*traces]
     logging: *logging
 
   # Sends outbox events to the broker, consumes the events it listens to, runs scheduled jobs.
@@ -73,6 +81,7 @@ services:
     depends_on:
       matters-migrate: { condition: service_completed_successfully }
     tmpfs: [/tmp]
+    volumes: [*traces]
     logging: *logging
 
   # One-off: tests and static analysis against the mounted source (make test / make lint).
@@ -88,6 +97,9 @@ services:
     volumes:
       - .:/app
     logging: *logging
+
+volumes:
+  matters-traces:
 
 networks:
   default:
