@@ -199,7 +199,8 @@ final readonly class Reminders
             $text = ucfirst($when)
                 . ($timing->time === null ? '' : " at $timing->time")
                 . ($count === null ? '.' : ": $count.");
-            $urgency = Urgency::Normal;
+            // At a time: a held reminder may come too late, so the phone shows it at once.
+            $urgency = $timing->time === null ? Urgency::Normal : Urgency::High;
         }
 
         return new Notification(

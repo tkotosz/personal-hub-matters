@@ -11,6 +11,7 @@ use App\Application\SnoozeMatter\Data\Snooze;
 use App\Application\SnoozeMatter\SnoozeMatter;
 use App\Domain\Matter;
 use App\Domain\Notification;
+use App\Domain\Urgency;
 use App\Infrastructure\InMemory\InMemoryMatters;
 use Behat\Behat\Context\Context;
 use Behat\Step\Given;
@@ -53,6 +54,14 @@ final class RemindersContext implements Context
     {
         $new = array_slice($this->matters->notifications, $this->before);
         Assert::same(array_map(static fn (Notification $n): string => "$n->title: $n->text", $new), ["$title: $text"]);
+    }
+
+    #[Then('it is sent as :urgency')]
+    public function sentAs(string $urgency): void
+    {
+        $last = $this->matters->notifications[array_key_last($this->matters->notifications)] ?? null;
+        Assert::notNull($last);
+        Assert::same($last->urgency, Urgency::from($urgency));
     }
 
     #[Then('no reminder is sent')]
